@@ -9,7 +9,7 @@ import { formatCorrectAnswer, formatPlayerAnswer } from '@/lib/game-engine/forma
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { sound } from '@/lib/sound';
 
-const INTERMISSION_SEC = 15;
+const INTERMISSION_SEC = 10;
 const REACTION_EMOJIS = ['🔥', '🤯', '😂', '👏'];
 
 interface Props {
