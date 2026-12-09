@@ -1,9 +1,8 @@
 import type { MatchSettings, QuestionRecord } from '@/types/game';
-import { CORE_QUESTIONS } from './question-bank-core';
-import { SPECIAL_QUESTIONS } from './question-bank-special';
+import { ALL_CURATED_QUESTIONS } from './questions';
 import { createSeededRng, generateProceduralBatch } from './procedural';
 
-export const CURATED_QUESTIONS: QuestionRecord[] = [...CORE_QUESTIONS, ...SPECIAL_QUESTIONS];
+export const CURATED_QUESTIONS: QuestionRecord[] = ALL_CURATED_QUESTIONS;
 
 export function selectQuestionsForMatch(settings: MatchSettings, seed: string): QuestionRecord[] {
   const rng = createSeededRng(seed);

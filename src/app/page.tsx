@@ -20,6 +20,7 @@ import { CATEGORIES, getLeagueForElo } from '@/lib/game-engine/categories';
 import { gameService } from '@/lib/game-service';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { BottomNav } from '@/components/BottomNav';
+import { InstallAppButton } from '@/components/InstallAppButton';
 import { sound } from '@/lib/sound';
 import type { CategoryId } from '@/types/game';
 
@@ -90,9 +91,11 @@ export default function HomePage() {
             QuizPulse
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            12 catégories, 7 mécaniques interactives, duels & survie en temps réel.
+            600+ questions, 12 catégories, 7 mécaniques interactives, duels & survie en temps réel.
           </p>
         </section>
+
+        <InstallAppButton variant="banner" />
 
         {/* Carte Hero — Défi Quotidien */}
         <Link

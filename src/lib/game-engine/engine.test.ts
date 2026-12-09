@@ -100,10 +100,19 @@ describe('QuizPulse Game Engine — Scoring polymorphe (7 mécaniques)', () => {
 });
 
 describe('Générateur procédural & Banque de questions', () => {
-  it('couvre les 12 catégories et les 7 mécaniques', () => {
-    const cats = new Set(CURATED_QUESTIONS.map((q) => q.categoryId));
+  it('couvre les 12 catégories avec au moins 50 questions uniques chacune (600 total) et les 7 mécaniques', () => {
+    const counts = new Map<string, number>();
+    const ids = new Set<string>();
+    for (const q of CURATED_QUESTIONS) {
+      ids.add(q.id);
+      counts.set(q.categoryId, (counts.get(q.categoryId) ?? 0) + 1);
+    }
+    expect(CURATED_QUESTIONS.length).toBeGreaterThanOrEqual(600);
+    expect(ids.size).toBe(CURATED_QUESTIONS.length);
+    for (const cat of CATEGORIES) {
+      expect(counts.get(cat.id), `Catégorie ${cat.id}`).toBeGreaterThanOrEqual(50);
+    }
     const types = new Set(CURATED_QUESTIONS.map((q) => q.type));
-    expect(cats.size).toBe(CATEGORIES.length);
     expect(types.size).toBe(7);
   });
 

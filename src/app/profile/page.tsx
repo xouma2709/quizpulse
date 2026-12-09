@@ -6,6 +6,7 @@ import { useProfileStore } from '@/lib/store/profile-store';
 import { AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, getLeagueForElo } from '@/lib/game-engine/categories';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { BottomNav } from '@/components/BottomNav';
+import { InstallAppButton } from '@/components/InstallAppButton';
 import { sound } from '@/lib/sound';
 
 export default function ProfilePage() {
@@ -178,6 +179,15 @@ export default function ProfilePage() {
               );
             })}
           </div>
+        </section>
+
+        {/* Installation PWA */}
+        <section className="surface-card space-y-2.5 rounded-3xl p-4">
+          <h2 className="font-display text-sm font-bold text-white">Application Mobile (PWA)</h2>
+          <p className="text-xs text-slate-400">
+            Ajoutez QuizPulse sur votre écran d&apos;accueil pour jouer en plein écran sans barre d&apos;adresse.
+          </p>
+          <InstallAppButton variant="button" />
         </section>
 
         {/* Statut Supabase Cloud & Sauvegarde Compte */}
