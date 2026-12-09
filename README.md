@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# QuizPulse ⚡
 
-## Getting Started
+Jeu mobile **PWA multijoueur en temps réel** construit avec **Next.js (App Router, TypeScript, Tailwind CSS)** et **Supabase (PostgreSQL, Realtime, Auth, RPC anti-triche)**.
 
-First, run the development server:
+## Fonctionnalités
+
+- **12 catégories** : Logique & Énigmes, Maths & Calcul, Culture Générale, Géographie, Cinéma & Séries, People & Pop Culture, Histoire, Sciences & Tech, Musique, Sport, Jeux Vidéo & Geek, Langue & Mots.
+- **7 mécaniques de questions interactives** :
+  1. `mcq` — QCM Express 4 choix
+  2. `true_false` — Manche éclair Vrai / Faux
+  3. `quick_input` — Saisie rapide avec pavé numérique intégré mobile & tolérance orthographique (accents + Levenshtein)
+  4. `slider_estimate` — Estimation par curseur tactile avec précision proportionnelle
+  5. `ordering` — Remise en ordre tactile (chronologie, tailles, dates)
+  6. `geo_pin` — Carte du monde SVG interactive (calcul de distance Haversine en km)
+  7. `visual_logic` — Drapeaux SVG, rébus cinéma/pop émojis, suites logiques et matrices visuelles 3×3
+- **Générateur procédural déterministe** (Maths & Logique) pour des questions infinies identiques pour tous les joueurs d'une même manche.
+- **4 modes de jeu** :
+  1. **Salles privées entre amis** (code à 6 caractères, QR Code, lien partageable, choix des thèmes & mécaniques)
+  2. **Matchmaking classé (Duel 1v1 & Arène 6 joueurs)** avec ELO et ligues (Bronze → Légende)
+  3. **Battle Royale / Survie** (2 vies, éliminations progressives, couronnes, mode spectateur)
+  4. **Défi Quotidien & Solo** (10 questions mondiales identiques chaque jour, grille partageable façon Wordle, streak et leaderboard)
+- **Mode Démo Local intégré** : jouable immédiatement sans aucune configuration cloud, avec bascule automatique sur Supabase Realtime dès que les variables d'environnement sont renseignées.
+
+## Démarrage local
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrez `http://localhost:3000` (idéalement en vue mobile ou directement sur votre téléphone).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tests & Régénération du seed SQL
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+# Lancer les tests unitaires du moteur de jeu
+npx vitest run
 
-## Learn More
+# Régénérer supabase/seed/seed.sql depuis la banque TypeScript
+node --experimental-strip-types scripts/generate-seed.ts
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Déploiement en production (Vercel + Supabase)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Consultez le guide complet pas-à-pas dans [`docs/DEPLOIEMENT_VERCEL_SUPABASE.md`](./docs/DEPLOIEMENT_VERCEL_SUPABASE.md).

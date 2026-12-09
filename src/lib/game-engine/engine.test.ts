@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { computeEloDelta, evaluateAnswer, haversineKm, normalizeText } from './scoring';
+import { generateLogicSequence, generateMathQuickInput, generateVisualMatrix } from './procedural';
+import { CURATED_QUESTIONS, getDailyChallengeQuestions, selectQuestionsForMatch } from './question-bank';
+import { CATEGORIES } from './categories';
+
+describe('QuizPulse Game Engine — Scoring polymorphe (7 mécaniques)', () => {
+  it('normalise les accents et la casse en français', () => {
+    expect(normalizeText('Poséidon !')).toBe('poseidon');
+    expect(normalizeText('  Égypte  ')).toBe('egypte');
+  });
+
+  it('calcule correctement la distance Haversine Paris–Tokyo', () => {
+    const dist = haversineKm(48.8566, 2.3522, 35.6762, 139.6503);
+    expect(dist).toBeGreaterThan(9500);
+    expect(dist).toBeLessThan(9900);
+  });
+
+  it('note QCM et Vrai/Faux avec bonus de vitesse et série', () => {
+    const fast = evaluateAnswer({
+      type: 'mcq',
+      solution: { correctIndex: 2 },
+      answer: { type: 'mcq', choiceIndex: 2 },
+      responseTimeMs: 1500,
+      durationSec: 15,
+      currentStreak: 2,
+    });
+    expect(fast.isCorrect).toBe(true);
+    expect(fast.streak).toBe(3);
+    expect(fast.pointsAwarded).toBeGreaterThan(950);
+
+    const wrong = evaluateAnswer({
+      type: 'true_false',
+      solution: { correctBoolean: true },
+      answer: { type: 'true_false', value: false },
+      responseTimeMs: 2000,
+      durationSec: 10,
+      currentStreak: 4,
+    });
+    expect(wrong.isCorrect).toBe(false);
+    expect(wrong.streak).toBe(0);
+    expect(wrong.pointsAwarded).toBe(0);
+  });
+
+  it('accepte une légère faute de frappe (Levenshtein <= 1) en saisie rapide', () => {
+    const res = evaluateAnswer({
+      type: 'quick_input',
+      solution: { acceptedAnswers: ['poseidon'], displayAnswer: 'Poséidon' },
+      answer: { type: 'quick_input', text: 'posseidon' },
+      responseTimeMs: 4000,
+      durationSec: 15,
+      currentStreak: 0,
+    });
+    expect(res.isCorrect).toBe(true);
+  });
+
+  it('attribue des points proportionnels pour le curseur et la carte GeoPin', () => {
+    const slider = evaluateAnswer({
+      type: 'slider_estimate',
+      solution: { target: 1993, tolerance: 8 },
+      answer: { type: 'slider_estimate', value: 1995 },
+      responseTimeMs: 5000,
+      durationSec: 15,
+      currentStreak: 0,
+    });
+    expect(slider.isCorrect).toBe(true);
+    expect(slider.accuracy).toBe(0.75);
+
+    const geo = evaluateAnswer({
+      type: 'geo_pin',
+      solution: { lat: 48.8566, lng: 2.3522, placeName: 'Paris', maxRadiusKm: 2000 },
+      answer: { type: 'geo_pin', lat: 49.0, lng: 2.5 },
+      responseTimeMs: 5000,
+      durationSec: 15,
+      currentStreak: 0,
+    });
+    expect(geo.isCorrect).toBe(true);
+    expect(geo.distanceKm).toBeLessThan(30);
+    expect(geo.accuracy).toBeGreaterThan(0.95);
+  });
+
+  it('évalue la remise en ordre', () => {
+    const perfect = evaluateAnswer({
+      type: 'ordering',
+      solution: { correctOrder: ['a', 'b', 'c', 'd'] },
+      answer: { type: 'ordering', order: ['a', 'b', 'c', 'd'] },
+      responseTimeMs: 6000,
+      durationSec: 15,
+      currentStreak: 0,
+    });
+    expect(perfect.isCorrect).toBe(true);
+    expect(perfect.accuracy).toBe(1);
+  });
+
+  it('calcule un delta ELO cohérent selon le rang', () => {
+    expect(computeEloDelta(1, 2)).toBeGreaterThan(0);
+    expect(computeEloDelta(2, 2)).toBeLessThan(0);
+    expect(computeEloDelta(1, 10)).toBeGreaterThan(computeEloDelta(5, 10));
+  });
+});
+
+describe('Générateur procédural & Banque de questions', () => {
+  it('couvre les 12 catégories et les 7 mécaniques', () => {
+    const cats = new Set(CURATED_QUESTIONS.map((q) => q.categoryId));
+    const types = new Set(CURATED_QUESTIONS.map((q) => q.type));
+    expect(cats.size).toBe(CATEGORIES.length);
+    expect(types.size).toBe(7);
+  });
+
+  it('génère des questions procédurales déterministes (même seed = même question)', () => {
+    const m1 = generateMathQuickInput('match_42', 3);
+    const m2 = generateMathQuickInput('match_42', 3);
+    expect(m1).toEqual(m2);
+
+    const l1 = generateLogicSequence('match_42', 2);
+    const l2 = generateLogicSequence('match_42', 2);
+    expect(l1).toEqual(l2);
+
+    const mat1 = generateVisualMatrix('match_42', 3);
+    const mat2 = generateVisualMatrix('match_42', 3);
+    expect(mat1).toEqual(mat2);
+  });
+
+  it('produit toujours les mêmes 10 questions pour un Défi Quotidien donné', () => {
+    const d1 = getDailyChallengeQuestions('2026-12-09');
+    const d2 = getDailyChallengeQuestions('2026-12-09');
+    expect(d1).toHaveLength(10);
+    expect(d1.map((q) => q.id)).toEqual(d2.map((q) => q.id));
+  });
+
+  it('respecte les filtres de catégorie et de mécanique', () => {
+    const geoMaps = selectQuestionsForMatch(
+      { categories: ['geographie'], types: ['geo_pin'], totalRounds: 5, durationSec: 15, includeProcedural: false },
+      'seed_geo'
+    );
+    expect(geoMaps).toHaveLength(5);
+    expect(geoMaps.every((q) => q.categoryId === 'geographie' && q.type === 'geo_pin')).toBe(true);
+  });
+});
