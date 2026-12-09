@@ -17,7 +17,6 @@ import {
   RotateCcw,
   Share2,
   Skull,
-  Sparkles,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -26,11 +25,10 @@ import { gameService } from '@/lib/game-service';
 import { useProfileStore } from '@/lib/store/profile-store';
 import { CATEGORY_MAP, QUESTION_TYPE_META } from '@/lib/game-engine/categories';
 import { QuestionRenderer } from '@/components/game/QuestionRenderer';
+import { RoundIntermissionScreen } from '@/components/game/RoundIntermissionScreen';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { sound } from '@/lib/sound';
 import { getTodayDateStr } from '@/lib/game-engine/question-bank';
-
-const REACTION_EMOJIS = ['🔥', '🤯', '😂', '👏'];
 
 function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
   const { matchId } = use(params);
@@ -219,14 +217,15 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
     }
   };
 
-  const handleNextRound = async () => {
-    if (!match) return;
+  const currentRoundIdx = activeRound?.roundIndex;
+  const handleNextRound = useCallback(async () => {
+    if (currentRoundIdx === undefined) return;
     sound.tap();
     revealingRoundRef.current = null;
     lastTickSecRef.current = null;
-    const next = await gameService.nextRound(match.id);
+    const next = await gameService.nextRound(matchId, currentRoundIdx);
     if (next) setMatch({ ...next });
-  };
+  }, [matchId, currentRoundIdx]);
 
   const [lobbyError, setLobbyError] = useState<string | null>(null);
 
@@ -581,9 +580,23 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
   }
 
   // =========================================================================
-  // ÉCRAN 3 : MANCHE EN COURS (TEMPS RÉEL)
+  // ÉCRAN 3 : ENTRE-DEUX QUESTIONS PLEIN ÉCRAN (15s) OU MANCHE EN COURS
   // =========================================================================
   if (!activeRound) return null;
+
+  if (activeRound.revealed) {
+    return (
+      <RoundIntermissionScreen
+        match={match}
+        round={activeRound}
+        profile={profile}
+        myEvaluation={myEvaluation}
+        isHost={isHost}
+        onNextRound={handleNextRound}
+        onReaction={(em) => gameService.sendReaction(match.id, profile, em)}
+      />
+    );
+  }
 
   const catMeta = CATEGORY_MAP[activeRound.categoryId];
   const mechMeta = QUESTION_TYPE_META[activeRound.type];
@@ -694,111 +707,6 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
           submittedAnswer={mySubmission}
           onSubmit={handleSubmitAnswer}
         />
-
-        {/* Panneau de révélation, explication & classement intermédiaire */}
-        {activeRound.revealed && (
-          <div className="mt-4 space-y-3">
-            {/* Résultat personnel + Explication */}
-            <div
-              className={`rounded-2xl border p-3.5 ${
-                myEvaluation?.isCorrect
-                  ? 'border-emerald-400/40 bg-emerald-500/15'
-                  : 'border-white/10 bg-[#151B24]'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-display text-sm font-bold text-white">
-                  {myEvaluation?.isCorrect
-                    ? `Bravo ! +${myEvaluation.pointsAwarded} pts`
-                    : mySubmission
-                    ? myEvaluation && myEvaluation.pointsAwarded > 0
-                      ? `Presque ! +${myEvaluation.pointsAwarded} pts`
-                      : 'Raté pour cette manche'
-                    : 'Temps écoulé !'}
-                </span>
-                <Sparkles className="h-4 w-4 text-amber-400" />
-              </div>
-              {activeRound.explanation && (
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                  {activeRound.explanation}
-                </p>
-              )}
-            </div>
-
-            {/* Mini top 3 multijoueur + réactions */}
-            {match.players.length > 1 && (
-              <div className="rounded-2xl border border-white/10 bg-[#151B24] p-3">
-                <div className="flex items-center justify-between gap-2 pb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Top en direct
-                  </span>
-                  <div className="flex gap-1.5">
-                    {REACTION_EMOJIS.map((em) => (
-                      <button
-                        key={em}
-                        type="button"
-                        onClick={() => {
-                          sound.tap();
-                          gameService.sendReaction(match.id, profile, em);
-                        }}
-                        className="rounded-lg bg-white/5 px-2 py-0.5 text-sm hover:bg-white/15"
-                      >
-                        {em}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  {match.players.slice(0, 3).map((p, idx) => (
-                    <div
-                      key={p.playerId}
-                      className="flex items-center justify-between rounded-xl bg-[#1C2431]/80 px-2.5 py-1.5 text-xs"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-400">#{idx + 1}</span>
-                        <span>{p.avatarEmoji}</span>
-                        <span className={`font-bold ${p.isEliminated ? 'text-slate-500 line-through' : 'text-white'}`}>
-                          {p.username}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {p.lastPoints !== undefined && p.lastPoints > 0 && (
-                          <span className="font-bold text-emerald-400">+{p.lastPoints}</span>
-                        )}
-                        <span className="font-display font-bold text-slate-200">
-                          {p.score.toLocaleString('fr-FR')}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {match.reactions.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {match.reactions.slice(-4).map((r) => (
-                      <span
-                        key={r.id}
-                        className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-slate-200"
-                      >
-                        {r.username} {r.emoji}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleNextRound}
-              className="btn-tactile flex h-13 w-full items-center justify-center rounded-2xl border-b-4 border-[#C73717] bg-[#FF5A36] font-display text-base font-bold text-white"
-            >
-              {activeRound.roundIndex + 1 >= activeRound.totalRounds ||
-              (match.mode === 'battle_royale' && aliveCount <= 1)
-                ? 'Voir le podium final'
-                : 'Manche suivante →'}
-            </button>
-          </div>
-        )}
       </main>
     </div>
   );

@@ -10,6 +10,7 @@ import type {
   MatchState,
   PlayerProfile,
   QuestionRecord,
+  RoundPlayerAnswer,
 } from '@/types/game';
 import { createBots, simulateBotRoundAnswer } from './game-engine/bots';
 import { getDailyChallengeQuestions, getTodayDateStr, selectQuestionsForMatch } from './game-engine/question-bank';
@@ -401,6 +402,59 @@ export const gameService = {
         const clockOffset = Date.now() - serverNow;
         const startedAt = new Date(roundData.startedAt || serverNow).getTime() + clockOffset;
         const endsAt = new Date(roundData.endsAt || serverNow + 15000).getTime() + clockOffset;
+        const revealed = Boolean(roundData.revealedAt);
+        const revealedAt = roundData.revealedAt
+          ? new Date(roundData.revealedAt).getTime() + clockOffset
+          : undefined;
+
+        let playerAnswers: RoundPlayerAnswer[] | undefined;
+        if (revealed) {
+          const { data: ansRows } = await sb
+            .from('round_answers')
+            .select('player_id, answer_payload, is_correct, accuracy_score, points_awarded, response_time_ms')
+            .eq('round_id', roundData.id);
+
+          const byPlayer = new Map<string, Record<string, unknown>>();
+          for (const row of ansRows || []) {
+            byPlayer.set(String(row.player_id), row as Record<string, unknown>);
+          }
+
+          playerAnswers = players.map((p) => {
+            const row = byPlayer.get(p.playerId);
+            if (!row) {
+              p.lastPoints = 0;
+              p.lastCorrect = false;
+              return {
+                playerId: p.playerId,
+                username: p.username,
+                avatarEmoji: p.avatarEmoji,
+                avatarColor: p.avatarColor,
+                answered: false,
+                isCorrect: false,
+                accuracy: 0,
+                pointsAwarded: 0,
+                responseTimeMs: roundData.durationSec * 1000,
+              };
+            }
+            const pts = Number(row.points_awarded || 0);
+            const ok = Boolean(row.is_correct);
+            p.lastPoints = pts;
+            p.lastCorrect = ok;
+            return {
+              playerId: p.playerId,
+              username: p.username,
+              avatarEmoji: p.avatarEmoji,
+              avatarColor: p.avatarColor,
+              answered: true,
+              answer: row.answer_payload as AnswerPayload,
+              isCorrect: ok,
+              accuracy: Number(row.accuracy_score || 0),
+              pointsAwarded: pts,
+              responseTimeMs: Number(row.response_time_ms || 0),
+            };
+          });
+        }
+
         activeRound = {
           id: roundData.id,
           roundIndex: roundData.roundIndex,
@@ -412,11 +466,13 @@ export const gameService = {
           durationSec: roundData.durationSec,
           startedAt,
           endsAt,
-          revealed: Boolean(roundData.revealedAt),
+          revealed,
+          revealedAt,
           solution: roundData.solution ?? undefined,
           explanation: roundData.explanation ?? undefined,
           answeredCount: roundData.answeredCount ?? 0,
           activePlayersCount: roundData.activePlayersCount ?? players.length,
+          playerAnswers,
         };
       }
 
@@ -588,9 +644,38 @@ export const gameService = {
 
     match.answersByRound[round.id] = roundAnswers;
     round.revealed = true;
+    round.revealedAt = Date.now();
     round.solution = question.solution;
     round.explanation = question.explanation;
     round.answeredCount = Object.keys(roundAnswers).length;
+    round.playerAnswers = match.state.players.map((p) => {
+      const ans = roundAnswers[p.playerId];
+      if (!ans) {
+        return {
+          playerId: p.playerId,
+          username: p.username,
+          avatarEmoji: p.avatarEmoji,
+          avatarColor: p.avatarColor,
+          answered: false,
+          isCorrect: false,
+          accuracy: 0,
+          pointsAwarded: 0,
+          responseTimeMs: round.durationSec * 1000,
+        };
+      }
+      return {
+        playerId: p.playerId,
+        username: p.username,
+        avatarEmoji: p.avatarEmoji,
+        avatarColor: p.avatarColor,
+        answered: true,
+        answer: ans.answer,
+        isCorrect: ans.isCorrect,
+        accuracy: ans.accuracy,
+        pointsAwarded: ans.pointsAwarded,
+        responseTimeMs: ans.responseTimeMs,
+      };
+    });
 
     match.state.players.sort((a, b) => {
       if (match.state.mode === 'battle_royale' && a.isEliminated !== b.isEliminated) {
@@ -603,9 +688,19 @@ export const gameService = {
     return match.state;
   },
 
-  async nextRound(matchId: string): Promise<MatchState | null> {
+  async nextRound(matchId: string, expectedRoundIndex?: number): Promise<MatchState | null> {
     const sb = getSupabaseClient();
     if (sb && !isLocalMatchId(matchId)) {
+      if (expectedRoundIndex !== undefined) {
+        const { data: row } = await sb
+          .from('matches')
+          .select('current_round, status')
+          .eq('id', matchId)
+          .maybeSingle();
+        if (!row || row.status !== 'playing' || row.current_round !== expectedRoundIndex) {
+          return this.getMatchState(matchId);
+        }
+      }
       await sb.rpc('advance_match', { p_match_id: matchId });
       await broadcastSupabaseSync(matchId, { reason: 'next_round' });
       return this.getMatchState(matchId);
@@ -613,6 +708,9 @@ export const gameService = {
 
     const match = readLocalMatch(matchId);
     if (!match) return null;
+    if (expectedRoundIndex !== undefined && match.state.currentRound !== expectedRoundIndex) {
+      return match.state;
+    }
 
     const nextIdx = match.state.currentRound + 1;
     const alivePlayers = match.state.players.filter((p) => !p.isEliminated);

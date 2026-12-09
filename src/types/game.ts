@@ -251,6 +251,19 @@ export interface MatchPlayer {
   lastCorrect?: boolean;
 }
 
+export interface RoundPlayerAnswer {
+  playerId: string;
+  username: string;
+  avatarEmoji: string;
+  avatarColor: string;
+  answered: boolean;
+  answer?: AnswerPayload;
+  isCorrect: boolean;
+  accuracy: number;
+  pointsAwarded: number;
+  responseTimeMs: number;
+}
+
 export interface ActiveRoundState {
   id: string;
   roundIndex: number;
@@ -263,10 +276,12 @@ export interface ActiveRoundState {
   startedAt: number; // epoch ms
   endsAt: number; // epoch ms
   revealed: boolean;
+  revealedAt?: number; // epoch ms (sert de référence au timer de 15s entre les questions)
   solution?: SolutionPayload;
   explanation?: string;
   answeredCount: number;
   activePlayersCount: number;
+  playerAnswers?: RoundPlayerAnswer[];
 }
 
 export interface MatchState {
