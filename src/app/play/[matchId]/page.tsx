@@ -78,19 +78,21 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
   // Chrono temps réel + auto-révélation à 0s
   useEffect(() => {
     if (!match || match.status !== 'playing' || !activeRound || activeRound.revealed) return;
+    const roundId = activeRound.id;
+    const endsAt = activeRound.endsAt;
 
     const updateTimer = () => {
-      const rem = Math.max(0, activeRound.endsAt - Date.now());
+      const rem = Math.max(0, endsAt - Date.now());
       setTimeLeftMs(rem);
       const sec = Math.ceil(rem / 1000);
       if (sec <= 3 && sec > 0 && lastTickSecRef.current !== sec) {
         lastTickSecRef.current = sec;
         sound.tick();
       }
-      if (rem <= 0 && revealingRoundRef.current !== activeRound.id) {
-        revealingRoundRef.current = activeRound.id;
+      if (rem <= 0 && revealingRoundRef.current !== roundId) {
+        revealingRoundRef.current = roundId;
         gameService.revealRound(matchId).then((next) => {
-          if (next) setMatch(next);
+          if (next) setMatch({ ...next });
         });
       }
     };
@@ -98,7 +100,7 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
     updateTimer();
     const id = window.setInterval(updateTimer, 100);
     return () => window.clearInterval(id);
-  }, [match, activeRound, matchId]);
+  }, [match?.status, activeRound?.id, activeRound?.revealed, activeRound?.endsAt, matchId]);
 
   // Simulation réaliste des bots pendant la manche
   useEffect(() => {
@@ -121,28 +123,29 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
   }, [match?.status, activeRound?.id, activeRound?.revealed, matchId]);
 
   // Révélation anticipée dès que tous les joueurs actifs ont répondu
-  useEffect(() => {
-    if (!match || match.status !== 'playing' || !activeRound || activeRound.revealed) return;
-    const activeHumans = match.players.filter((p) => !p.isBot && !p.isEliminated);
-    const allHumansAnswered =
-      activeHumans.length > 0 && activeHumans.every((h) => h.hasAnsweredCurrent);
-    const allAliveAnswered =
-      activeRound.activePlayersCount > 0 &&
-      activeRound.answeredCount >= activeRound.activePlayersCount;
+  const shouldRevealEarly = Boolean(
+    match &&
+      match.status === 'playing' &&
+      activeRound &&
+      !activeRound.revealed &&
+      ((activeRound.activePlayersCount > 0 &&
+        activeRound.answeredCount >= activeRound.activePlayersCount) ||
+        ((match.mode === 'solo' || match.mode === 'daily') &&
+          match.players.some((p) => !p.isBot && !p.isEliminated && p.hasAnsweredCurrent)))
+  );
 
-    if (
-      (allAliveAnswered || (match.mode === 'solo' || match.mode === 'daily' ? allHumansAnswered : false)) &&
-      revealingRoundRef.current !== activeRound.id
-    ) {
-      revealingRoundRef.current = activeRound.id;
-      const t = window.setTimeout(() => {
-        gameService.revealRound(matchId).then((next) => {
-          if (next) setMatch(next);
-        });
-      }, 420);
-      return () => window.clearTimeout(t);
-    }
-  }, [match, activeRound, matchId]);
+  useEffect(() => {
+    if (!shouldRevealEarly || !activeRound) return;
+    const roundId = activeRound.id;
+    const t = window.setTimeout(() => {
+      if (revealingRoundRef.current === roundId) return;
+      revealingRoundRef.current = roundId;
+      gameService.revealRound(matchId).then((next) => {
+        if (next) setMatch({ ...next });
+      });
+    }, 420);
+    return () => window.clearTimeout(t);
+  }, [shouldRevealEarly, activeRound?.id, matchId]);
 
   // Enregistrement des stats, ELO, couronnes et Défi Quotidien à la fin de partie
   useEffect(() => {
@@ -394,10 +397,10 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
                 >
                   <AvatarBadge emoji={p.avatarEmoji} color={p.avatarColor} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-white">
-                      {p.username}
-                      {p.playerId === match.hostId ? ' 👑' : ''}
-                    </p>
+                    <div className="flex items-center gap-1 text-sm font-bold text-white">
+                      <span className="truncate">{p.username}</span>
+                      {p.playerId === match.hostId && <span className="shrink-0">👑</span>}
+                    </div>
                     <p className="text-[11px] text-emerald-400">{p.isBot ? 'Bot IA' : 'Prêt'}</p>
                   </div>
                 </div>
