@@ -228,11 +228,18 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
     if (next) setMatch({ ...next });
   };
 
+  const [lobbyError, setLobbyError] = useState<string | null>(null);
+
   const handleStartRoom = async () => {
     if (!match) return;
     sound.tap();
-    const next = await gameService.startMatch(match.id);
-    if (next) setMatch({ ...next });
+    setLobbyError(null);
+    try {
+      const next = await gameService.startMatch(match.id);
+      if (next) setMatch({ ...next });
+    } catch (err) {
+      setLobbyError(err instanceof Error ? err.message : 'Erreur au lancement de la partie.');
+    }
   };
 
   const handleAddBots = async () => {
@@ -379,7 +386,7 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
                 <Users className="h-4 w-4 text-sky-400" /> Joueurs prêts ({match.totalRounds} manches •{' '}
                 {match.settings.durationSec}s)
               </h2>
-              {isHost && (
+              {isHost && match.id.startsWith('room_') && (
                 <button
                   type="button"
                   onClick={handleAddBots}
@@ -407,6 +414,12 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
               ))}
             </div>
           </div>
+
+          {lobbyError && (
+            <p className="rounded-xl border border-red-500/30 bg-red-500/15 px-3.5 py-2.5 text-xs font-medium text-red-200">
+              {lobbyError}
+            </p>
+          )}
 
           {/* Bouton Lancer */}
           <button

@@ -21,6 +21,7 @@ function PrivateRoomContent() {
   const [tab, setTab] = useState<'create' | 'join'>(initialCode ? 'join' : 'create');
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>([]);
@@ -30,8 +31,9 @@ function PrivateRoomContent() {
 
   useEffect(() => {
     if (initialCode) {
+      const cleaned = initialCode.trim().toUpperCase();
       setTab('join');
-      setJoinCode(initialCode.toUpperCase());
+      setJoinCode(cleaned);
     }
   }, [initialCode]);
 
@@ -49,6 +51,7 @@ function PrivateRoomContent() {
 
   const handleCreate = async () => {
     setBusy(true);
+    setCreateError(null);
     sound.tap();
     try {
       const { matchId } = await gameService.createPrivateRoom(profile, {
@@ -59,6 +62,8 @@ function PrivateRoomContent() {
         includeProcedural: true,
       });
       router.push(`/play/${matchId}`);
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Impossible de créer la salle.');
     } finally {
       setBusy(false);
     }
@@ -264,6 +269,12 @@ function PrivateRoomContent() {
                 })}
               </div>
             </div>
+
+            {createError && (
+              <p className="rounded-xl border border-red-500/30 bg-red-500/15 px-3.5 py-2.5 text-xs font-medium text-red-200">
+                {createError}
+              </p>
+            )}
 
             <button
               type="button"

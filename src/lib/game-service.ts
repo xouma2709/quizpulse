@@ -14,7 +14,8 @@ import type {
 import { createBots, simulateBotRoundAnswer } from './game-engine/bots';
 import { getDailyChallengeQuestions, getTodayDateStr, selectQuestionsForMatch } from './game-engine/question-bank';
 import { computeEloDelta, evaluateAnswer } from './game-engine/scoring';
-import { getSupabaseClient } from './supabase/client';
+import { ensureSupabaseSession, getSupabaseClient } from './supabase/client';
+import { useProfileStore } from './store/profile-store';
 
 interface StoredLocalMatch {
   state: MatchState;
@@ -25,6 +26,10 @@ interface StoredLocalMatch {
 
 const LOCAL_MATCH_PREFIX = 'quizpulse_match_';
 const CHANNEL_NAME = 'quizpulse_realtime_bus';
+
+function isLocalMatchId(matchId: string): boolean {
+  return matchId.startsWith('room_') || matchId.startsWith('local_');
+}
 
 function randomRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -74,6 +79,61 @@ function writeLocalMatch(match: StoredLocalMatch): void {
   } catch {
     // ignore
   }
+}
+
+async function broadcastSupabaseSync(matchId: string, payload: Record<string, unknown> = {}): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb || isLocalMatchId(matchId)) return;
+  try {
+    const existing = sb.getChannels().find((ch) => ch.topic === `realtime:match:${matchId}`);
+    if (existing) {
+      await existing.send({ type: 'broadcast', event: 'sync', payload: { ts: Date.now(), ...payload } });
+    } else {
+      const tmp = sb.channel(`match:${matchId}`);
+      await new Promise<void>((resolve) => {
+        tmp.subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await tmp.send({ type: 'broadcast', event: 'sync', payload: { ts: Date.now(), ...payload } });
+            sb.removeChannel(tmp);
+            resolve();
+          }
+        });
+        window.setTimeout(() => {
+          sb.removeChannel(tmp);
+          resolve();
+        }, 1200);
+      });
+    }
+  } catch {
+    // non-fatal; polling + postgres_changes act as backup
+  }
+}
+
+async function ensureAndSyncProfile(profile: PlayerProfile): Promise<string | null> {
+  const sb = getSupabaseClient();
+  if (!sb) return null;
+  const uid = await ensureSupabaseSession(sb, profile.username);
+  // Synchronise immédiatement l'ID du store local avec auth.uid() pour garantir isHost et me
+  const store = useProfileStore.getState();
+  if (store.profile.id !== uid) {
+    useProfileStore.setState({
+      profile: { ...store.profile, id: uid },
+      supabaseReady: true,
+    });
+  }
+  // Met à jour le pseudo/avatar sur la table profiles si nécessaire
+  await sb
+    .from('profiles')
+    .upsert(
+      {
+        id: uid,
+        username: profile.username,
+        avatar_emoji: profile.avatarEmoji,
+        avatar_color: profile.avatarColor,
+      },
+      { onConflict: 'id' }
+    );
+  return uid;
 }
 
 function buildActiveRound(
@@ -127,17 +187,21 @@ function toMatchPlayer(profile: PlayerProfile, lives = 2): MatchPlayer {
 
 /**
  * Service unifié temps réel :
- * - Utilise Supabase Realtime + Postgres RPC dès que NEXT_PUBLIC_SUPABASE_URL est configuré
- * - Sinon, exécute un moteur local complet avec synchronisation multi-onglets (BroadcastChannel) + bots calibrés
+ * - Utilise Supabase Realtime + Postgres RPC dès que Supabase est configuré (sans jamais avaler silencieusement une erreur)
+ * - Sinon, exécute le moteur local complet avec synchro multi-onglets (BroadcastChannel) + bots calibrés
  */
 export const gameService = {
   async createPrivateRoom(profile: PlayerProfile, settings: MatchSettings): Promise<{ matchId: string; code: string }> {
     const sb = getSupabaseClient();
     if (sb) {
+      await ensureAndSyncProfile(profile);
       const { data, error } = await sb.rpc('create_private_room', { p_settings: settings });
-      if (!error && data) {
-        return { matchId: data.matchId, code: data.code };
+      if (error || !data) {
+        throw new Error(
+          `Impossible de créer la salle sur Supabase : ${error?.message || 'réponse vide'}. Vérifiez que 001_initial_schema.sql et 002_rpc_functions.sql ont bien été exécutés.`
+        );
       }
+      return { matchId: data.matchId, code: data.code };
     }
 
     const code = randomRoomCode();
@@ -159,27 +223,37 @@ export const gameService = {
   },
 
   async joinPrivateRoom(profile: PlayerProfile, code: string): Promise<{ matchId: string; code: string }> {
+    const cleanCode = code.trim().toUpperCase();
     const sb = getSupabaseClient();
     if (sb) {
-      const { data, error } = await sb.rpc('join_room_by_code', { p_code: code });
-      if (!error && data) {
-        return { matchId: data.matchId, code: data.code };
+      await ensureAndSyncProfile(profile);
+      const { data, error } = await sb.rpc('join_room_by_code', { p_code: cleanCode });
+      if (error || !data) {
+        throw new Error(
+          error?.message ||
+            `Salle « ${cleanCode} » introuvable sur le serveur ou partie déjà démarrée.`
+        );
       }
+      await broadcastSupabaseSync(data.matchId, { reason: 'player_joined' });
+      return { matchId: data.matchId, code: data.code };
     }
 
-    const found = readLocalMatchByCode(code);
+    const found = readLocalMatchByCode(cleanCode);
     if (!found) {
-      throw new Error('Salle introuvable. Vérifiez le code à 6 caractères (ou créez une salle dans cet onglet).');
+      throw new Error(
+        'Mode Démo Local actif (Supabase non configuré) : les salles privées locales ne fonctionnent que sur le même appareil. Connectez Supabase dans Vercel pour jouer à plusieurs téléphones !'
+      );
     }
 
     if (!found.state.players.some((p) => p.playerId === profile.id)) {
       found.state.players.push(toMatchPlayer(profile, 2));
       writeLocalMatch(found);
     }
-    return { matchId: found.state.id, code: found.state.code || code.toUpperCase() };
+    return { matchId: found.state.id, code: found.state.code || cleanCode };
   },
 
   async addBotsToRoom(matchId: string, count = 2): Promise<MatchState | null> {
+    if (!isLocalMatchId(matchId)) return this.getMatchState(matchId);
     const match = readLocalMatch(matchId);
     if (!match || match.state.status !== 'lobby') return null;
     const existingNames = new Set(match.state.players.map((p) => p.username));
@@ -193,9 +267,11 @@ export const gameService = {
 
   async startMatch(matchId: string): Promise<MatchState | null> {
     const sb = getSupabaseClient();
-    if (sb && !matchId.startsWith('room_') && !matchId.startsWith('local_')) {
+    if (sb && !isLocalMatchId(matchId)) {
       const { error } = await sb.rpc('start_match', { p_match_id: matchId });
-      if (!error) return this.getMatchState(matchId);
+      if (error) throw new Error(error.message);
+      await broadcastSupabaseSync(matchId, { reason: 'match_started' });
+      return this.getMatchState(matchId);
     }
 
     const match = readLocalMatch(matchId);
@@ -287,13 +363,21 @@ export const gameService = {
 
   async getMatchState(matchId: string): Promise<MatchState | null> {
     const sb = getSupabaseClient();
-    if (sb && !matchId.startsWith('room_') && !matchId.startsWith('local_')) {
+    if (sb && !isLocalMatchId(matchId)) {
+      const profile = useProfileStore.getState().profile;
+      try {
+        await ensureAndSyncProfile(profile);
+      } catch {
+        // continue read attempt if session already active
+      }
+
       const [{ data: matchRow }, { data: playersRows }, { data: roundData }] = await Promise.all([
         sb.from('matches').select('*').eq('id', matchId).maybeSingle(),
         sb.from('match_players').select('*').eq('match_id', matchId).order('score', { ascending: false }),
         sb.rpc('get_active_round', { p_match_id: matchId }),
       ]);
       if (!matchRow) return null;
+
       const players: MatchPlayer[] = (playersRows || []).map((p: Record<string, unknown>) => ({
         playerId: String(p.player_id),
         username: String(p.username),
@@ -313,6 +397,10 @@ export const gameService = {
 
       let activeRound: ActiveRoundState | undefined;
       if (roundData) {
+        const serverNow = roundData.serverNow ? new Date(roundData.serverNow).getTime() : Date.now();
+        const clockOffset = Date.now() - serverNow;
+        const startedAt = new Date(roundData.startedAt || serverNow).getTime() + clockOffset;
+        const endsAt = new Date(roundData.endsAt || serverNow + 15000).getTime() + clockOffset;
         activeRound = {
           id: roundData.id,
           roundIndex: roundData.roundIndex,
@@ -322,8 +410,8 @@ export const gameService = {
           difficulty: roundData.difficulty,
           prompt: roundData.prompt,
           durationSec: roundData.durationSec,
-          startedAt: new Date(roundData.startedAt || Date.now()).getTime(),
-          endsAt: new Date(roundData.endsAt || Date.now() + 15000).getTime(),
+          startedAt,
+          endsAt,
           revealed: Boolean(roundData.revealedAt),
           solution: roundData.solution ?? undefined,
           explanation: roundData.explanation ?? undefined,
@@ -357,12 +445,13 @@ export const gameService = {
     answer: AnswerPayload
   ): Promise<{ evaluation: AnswerEvaluation; state: MatchState | null }> {
     const sb = getSupabaseClient();
-    if (sb && !matchId.startsWith('room_') && !matchId.startsWith('local_')) {
+    if (sb && !isLocalMatchId(matchId)) {
       const { data, error } = await sb.rpc('submit_answer', {
         p_round_id: roundId,
         p_answer: answer,
       });
       if (error) throw new Error(error.message);
+      await broadcastSupabaseSync(matchId, { reason: 'answer_submitted' });
       const state = await this.getMatchState(matchId);
       return {
         evaluation: {
@@ -420,8 +509,8 @@ export const gameService = {
     return { evaluation, state: match.state };
   },
 
-  /** Simule la réponse d'un bot sur la manche courante (en mode local ou remplissage) */
   simulateBotAnswerNow(matchId: string, botId: string): MatchState | null {
+    if (!isLocalMatchId(matchId)) return null;
     const match = readLocalMatch(matchId);
     if (!match || !match.state.activeRound || match.state.activeRound.revealed) return null;
     const round = match.state.activeRound;
@@ -455,10 +544,11 @@ export const gameService = {
 
   async revealRound(matchId: string): Promise<MatchState | null> {
     const sb = getSupabaseClient();
-    if (sb && !matchId.startsWith('room_') && !matchId.startsWith('local_')) {
+    if (sb && !isLocalMatchId(matchId)) {
       const current = await this.getMatchState(matchId);
-      if (current?.activeRound) {
+      if (current?.activeRound && !current.activeRound.revealed) {
         await sb.rpc('finalize_round', { p_round_id: current.activeRound.id });
+        await broadcastSupabaseSync(matchId, { reason: 'round_revealed' });
       }
       return this.getMatchState(matchId);
     }
@@ -471,7 +561,6 @@ export const gameService = {
     const question = match.questions[round.roundIndex];
     const roundAnswers = match.answersByRound[round.id] || {};
 
-    // S'assure que tous les bots encore vivants ont répondu avant révélation
     for (const p of match.state.players) {
       if (p.isBot && !p.isEliminated && !roundAnswers[p.playerId]) {
         const sim = simulateBotRoundAnswer(p, question, round.durationSec, `${matchId}_${round.roundIndex}`);
@@ -487,7 +576,6 @@ export const gameService = {
           if (p.lives === 0) p.isEliminated = true;
         }
       } else if (!p.isBot && !p.isEliminated && !roundAnswers[p.playerId]) {
-        // Joueur humain n'ayant pas répondu à temps
         p.streak = 0;
         p.lastPoints = 0;
         p.lastCorrect = false;
@@ -504,7 +592,6 @@ export const gameService = {
     round.explanation = question.explanation;
     round.answeredCount = Object.keys(roundAnswers).length;
 
-    // Trie les joueurs par statut vivant puis score décroissant
     match.state.players.sort((a, b) => {
       if (match.state.mode === 'battle_royale' && a.isEliminated !== b.isEliminated) {
         return a.isEliminated ? 1 : -1;
@@ -518,8 +605,9 @@ export const gameService = {
 
   async nextRound(matchId: string): Promise<MatchState | null> {
     const sb = getSupabaseClient();
-    if (sb && !matchId.startsWith('room_') && !matchId.startsWith('local_')) {
+    if (sb && !isLocalMatchId(matchId)) {
       await sb.rpc('advance_match', { p_match_id: matchId });
+      await broadcastSupabaseSync(matchId, { reason: 'next_round' });
       return this.getMatchState(matchId);
     }
 
@@ -579,11 +667,12 @@ export const gameService = {
       writeLocalMatch(match);
     }
     const sb = getSupabaseClient();
-    if (sb && !matchId.startsWith('room_') && !matchId.startsWith('local_')) {
-      sb.channel(`match:${matchId}`).send({
+    if (sb && !isLocalMatchId(matchId)) {
+      const existing = sb.getChannels().find((ch) => ch.topic === `realtime:match:${matchId}`);
+      existing?.send({
         type: 'broadcast',
         event: 'reaction',
-        payload: { playerId: player.id, username: player.username, emoji, ts: Date.now() },
+        payload: { id: `${Date.now()}_${Math.random()}`, playerId: player.id, username: player.username, emoji, ts: Date.now() },
       });
     }
   },
@@ -591,8 +680,7 @@ export const gameService = {
   subscribeToMatch(matchId: string, onUpdate: (state: MatchState) => void): () => void {
     const cleanups: Array<() => void> = [];
 
-    // 1. Synchro locale temps réel multi-onglets (BroadcastChannel + storage event)
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && isLocalMatchId(matchId)) {
       if (typeof BroadcastChannel !== 'undefined') {
         const bc = new BroadcastChannel(CHANNEL_NAME);
         bc.onmessage = (ev) => {
@@ -616,34 +704,51 @@ export const gameService = {
       cleanups.push(() => window.removeEventListener('storage', onStorage));
     }
 
-    // 2. Synchro Supabase Realtime (Postgres Changes + Broadcast)
     const sb = getSupabaseClient();
-    if (sb && !matchId.startsWith('room_') && !matchId.startsWith('local_')) {
+    if (sb && !isLocalMatchId(matchId)) {
+      let reactionsBuf: MatchState['reactions'] = [];
+      const refresh = async () => {
+        const fresh = await this.getMatchState(matchId);
+        if (fresh) {
+          onUpdate({ ...fresh, reactions: reactionsBuf });
+        }
+      };
+
       const channel = sb
         .channel(`match:${matchId}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'matches', filter: `id=eq.${matchId}` }, async () => {
-          const fresh = await this.getMatchState(matchId);
-          if (fresh) onUpdate(fresh);
+        .on('broadcast', { event: 'sync' }, () => {
+          refresh();
+        })
+        .on('broadcast', { event: 'reaction' }, ({ payload }) => {
+          if (payload) {
+            reactionsBuf = [...reactionsBuf.slice(-6), payload as MatchState['reactions'][number]];
+            refresh();
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'matches', filter: `id=eq.${matchId}` }, () => {
+          refresh();
         })
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'match_players', filter: `match_id=eq.${matchId}` },
-          async () => {
-            const fresh = await this.getMatchState(matchId);
-            if (fresh) onUpdate(fresh);
+          () => {
+            refresh();
           }
         )
         .on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'round_answers', filter: `match_id=eq.${matchId}` },
-          async () => {
-            const fresh = await this.getMatchState(matchId);
-            if (fresh) onUpdate(fresh);
+          () => {
+            refresh();
           }
         )
         .subscribe();
 
+      // Filet de sécurité temps réel (reconnexion réseau mobile 4G/Wi-Fi)
+      const pollId = window.setInterval(refresh, 2500);
+
       cleanups.push(() => {
+        window.clearInterval(pollId);
         sb.removeChannel(channel);
       });
     }
