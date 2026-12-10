@@ -150,7 +150,9 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
     if (!match || match.status !== 'finished' || recordedFinishRef.current) return;
     recordedFinishRef.current = true;
 
-    const myPlayer = match.players.find((p) => p.playerId === profile.id);
+    const myPlayer =
+      match.players.find((p) => p.playerId === profile.id) ??
+      (match.mode === 'solo' || match.mode === 'daily' ? match.players[0] : undefined);
     if (!myPlayer) return;
 
     const won = myPlayer.rank === 1;
@@ -164,30 +166,34 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
       });
     }
 
-    recordMatchOutcome({
-      won,
-      eloDelta: myPlayer.eloDelta,
-      score: myPlayer.score,
-      isBattleRoyaleWin: match.mode === 'battle_royale' && won,
-      categoryResults: catHistory.map((c) => ({ categoryId: c.categoryId, correct: c.correct })),
-    });
-
-    if (match.mode === 'daily') {
-      const grid = Array.from({ length: match.totalRounds }, (_, i) => {
-        const entry = catHistory[i];
-        if (!entry) return '🟥';
-        if (entry.correct && entry.accuracy >= 0.85) return '🟩';
-        if (entry.correct) return '🟨';
-        return '🟥';
-      }).join('');
-      const correctCount = catHistory.filter((c) => c.correct).length;
-      recordDailyAttempt({
-        date: getTodayDateStr(),
+    const persistOutcome = async () => {
+      await recordMatchOutcome({
+        won,
+        eloDelta: myPlayer.eloDelta,
         score: myPlayer.score,
-        correctCount,
-        resultsGrid: grid,
+        isBattleRoyaleWin: match.mode === 'battle_royale' && won,
+        categoryResults: catHistory.map((c) => ({ categoryId: c.categoryId, correct: c.correct })),
       });
-    }
+
+      if (match.mode === 'daily') {
+        const grid = Array.from({ length: match.totalRounds }, (_, i) => {
+          const entry = catHistory[i];
+          if (!entry) return '🟥';
+          if (entry.correct && entry.accuracy >= 0.85) return '🟩';
+          if (entry.correct) return '🟨';
+          return '🟥';
+        }).join('');
+        const correctCount = catHistory.filter((c) => c.correct).length;
+        await recordDailyAttempt({
+          date: getTodayDateStr(),
+          score: myPlayer.score,
+          correctCount,
+          resultsGrid: grid,
+        });
+      }
+    };
+
+    persistOutcome();
   }, [match, profile.id, catHistory, recordMatchOutcome, recordDailyAttempt]);
 
   const handleSubmitAnswer = async (answer: AnswerPayload) => {

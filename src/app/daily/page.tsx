@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Check, Flame, Play, Share2, Trophy } from 'lucide-react';
-import type { DailyLeaderboardEntry } from '@/types/game';
+import { CalendarDays, Check, Crown, Flame, Globe, Play, RefreshCw, Share2, Trophy } from 'lucide-react';
+import type { DailyLeaderboardEntry, GlobalLeaderboardEntry } from '@/types/game';
 import { useProfileStore } from '@/lib/store/profile-store';
 import { gameService } from '@/lib/game-service';
 import { getTodayDateStr } from '@/lib/game-engine/question-bank';
+import { getLeagueForElo } from '@/lib/game-engine/categories';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { BottomNav } from '@/components/BottomNav';
 import { sound } from '@/lib/sound';
@@ -16,16 +17,31 @@ export default function DailyPage() {
   const profile = useProfileStore((s) => s.profile);
   const dailyAttempt = useProfileStore((s) => s.dailyAttemptToday);
   const getDailyLeaderboard = useProfileStore((s) => s.getDailyLeaderboard);
+  const getGlobalLeaderboard = useProfileStore((s) => s.getGlobalLeaderboard);
 
-  const [leaderboard, setLeaderboard] = useState<DailyLeaderboardEntry[]>([]);
+  const [tab, setTab] = useState<'daily' | 'world'>('daily');
+  const [dailyBoard, setDailyBoard] = useState<DailyLeaderboardEntry[]>([]);
+  const [worldBoard, setWorldBoard] = useState<GlobalLeaderboardEntry[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [today, setToday] = useState('');
 
+  const loadBoards = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const [d, w] = await Promise.all([getDailyLeaderboard(), getGlobalLeaderboard()]);
+      setDailyBoard(d);
+      setWorldBoard(w);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [getDailyLeaderboard, getGlobalLeaderboard]);
+
   useEffect(() => {
     setToday(getTodayDateStr());
-    getDailyLeaderboard().then(setLeaderboard);
-  }, [getDailyLeaderboard, dailyAttempt]);
+    loadBoards();
+  }, [loadBoards, dailyAttempt, profile.eloRating, profile.xp, profile.username]);
 
   const startDaily = async () => {
     setBusy(true);
@@ -56,8 +72,10 @@ export default function DailyPage() {
       <header className="pt-safe px-4 pb-3 pt-2">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="font-display text-2xl font-bold text-white">Défi Quotidien</h1>
-            <p className="text-xs text-slate-400">Édition du {today} • 10 questions identiques pour tous</p>
+            <h1 className="font-display text-2xl font-bold text-white">Défi & Classements</h1>
+            <p className="text-xs text-slate-400">
+              {today ? `Édition du ${today} • ` : ''}10 questions identiques pour tous
+            </p>
           </div>
           <div className="flex items-center gap-1 rounded-xl border border-orange-400/30 bg-orange-500/15 px-3 py-1.5 font-display text-sm font-bold text-orange-300">
             <Flame className="h-4 w-4" />
@@ -121,47 +139,138 @@ export default function DailyPage() {
           )}
         </section>
 
-        {/* Leaderboard du jour */}
-        <section className="surface-card rounded-3xl p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
-              <Trophy className="h-4 w-4 text-amber-400" /> Classement du jour
-            </h2>
-            <span className="text-xs text-slate-500">Top {leaderboard.length}</span>
+        {/* Classements en direct : Défi du jour + Classement mondial */}
+        <section className="surface-card space-y-3 rounded-3xl p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="grid flex-1 grid-cols-2 gap-1.5 rounded-2xl bg-[#111722] p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  sound.tap();
+                  setTab('daily');
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors ${
+                  tab === 'daily' ? 'bg-[#FF5A36] text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5" /> Défi du jour
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.tap();
+                  setTab('world');
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors ${
+                  tab === 'world' ? 'bg-[#FF5A36] text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" /> Mondial ELO
+              </button>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Actualiser le classement"
+              disabled={refreshing}
+              onClick={() => {
+                sound.tap();
+                loadBoards();
+              }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#121822] text-slate-300 hover:text-white disabled:opacity-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
           </div>
 
-          <div className="space-y-2">
-            {leaderboard.map((entry, idx) => {
-              const isMe = entry.userId === profile.id;
-              return (
-                <div
-                  key={`${entry.userId}_${idx}`}
-                  className={`flex items-center justify-between rounded-2xl border px-3 py-2.5 ${
-                    isMe ? 'border-[#FF5A36]/50 bg-[#FF5A36]/15' : 'border-white/5 bg-[#141A23]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-display w-6 text-center text-sm font-bold text-slate-400">
-                      {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
-                    </span>
-                    <AvatarBadge emoji={entry.avatarEmoji} color={entry.avatarColor} size="sm" />
-                    <div>
-                      <p className="text-sm font-bold text-white">
-                        {entry.username} {isMe ? '(Vous)' : ''}
+          {tab === 'daily' ? (
+            dailyBoard.length === 0 ? (
+              <div className="rounded-2xl border border-white/5 bg-[#121822] p-5 text-center text-xs text-slate-400">
+                Personne n&apos;a encore terminé le défi du jour. Soyez le premier sur le podium !
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {dailyBoard.map((entry, idx) => {
+                  const isMe = entry.userId === profile.id;
+                  return (
+                    <div
+                      key={`${entry.userId}_${idx}`}
+                      className={`flex items-center justify-between rounded-2xl border px-3 py-2.5 ${
+                        isMe ? 'border-[#FF5A36]/50 bg-[#FF5A36]/15' : 'border-white/5 bg-[#141A23]'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="font-display w-6 shrink-0 text-center text-sm font-bold text-slate-400">
+                          {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                        </span>
+                        <AvatarBadge emoji={entry.avatarEmoji} color={entry.avatarColor} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-white">
+                            {entry.username} {isMe ? '(Vous)' : ''}
+                          </p>
+                          <p className="text-[10px] tracking-wider">{entry.resultsGrid}</p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-display text-sm font-bold text-white">
+                          {entry.score.toLocaleString('fr-FR')}
+                        </p>
+                        <p className="text-[11px] text-slate-400">{entry.correctCount}/10</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : worldBoard.length === 0 ? (
+            <div className="rounded-2xl border border-white/5 bg-[#121822] p-5 text-center text-xs text-slate-400">
+              Jouez votre première partie pour apparaître au classement mondial !
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {worldBoard.map((entry, idx) => {
+                const isMe = entry.userId === profile.id;
+                const league = getLeagueForElo(entry.eloRating);
+                return (
+                  <div
+                    key={`${entry.userId}_${idx}`}
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2.5 ${
+                      isMe ? 'border-[#FF5A36]/50 bg-[#FF5A36]/15' : 'border-white/5 bg-[#141A23]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="font-display w-6 shrink-0 text-center text-sm font-bold text-slate-400">
+                        {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                      </span>
+                      <AvatarBadge emoji={entry.avatarEmoji} color={entry.avatarColor} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-white">
+                          {entry.username} {isMe ? '(Vous)' : ''}
+                        </p>
+                        <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                          <span style={{ color: league.color }}>
+                            {league.emoji} {league.name}
+                          </span>
+                          {entry.crowns > 0 && (
+                            <span className="inline-flex items-center gap-0.5 text-amber-300">
+                              • <Crown className="h-3 w-3" /> {entry.crowns}
+                            </span>
+                          )}
+                          <span>• {entry.xp.toLocaleString('fr-FR')} XP</span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-display text-sm font-bold text-white">
+                        {entry.eloRating}
                       </p>
-                      <p className="text-[10px] tracking-wider">{entry.resultsGrid}</p>
+                      <p className="text-[11px] text-slate-400">ELO</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-display text-sm font-bold text-white">
-                      {entry.score.toLocaleString('fr-FR')}
-                    </p>
-                    <p className="text-[11px] text-slate-400">{entry.correctCount}/10</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 

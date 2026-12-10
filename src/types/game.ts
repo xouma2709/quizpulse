@@ -308,3 +308,16 @@ export interface DailyLeaderboardEntry {
   resultsGrid: string;
   completedAt: string;
 }
+
+export interface GlobalLeaderboardEntry {
+  userId: string;
+  username: string;
+  avatarEmoji: string;
+  avatarColor: string;
+  eloRating: number;
+  crowns: number;
+  xp: number;
+  gamesPlayed: number;
+  gamesWon: number;
+  dailyStreak: number;
+}
