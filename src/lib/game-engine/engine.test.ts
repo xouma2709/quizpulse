@@ -99,21 +99,67 @@ describe('QuizPulse Game Engine — Scoring polymorphe (7 mécaniques)', () => {
   });
 });
 
+import { ORIGINAL_600_QUESTIONS } from './questions/original';
+
 describe('Générateur procédural & Banque de questions', () => {
-  it('couvre les 12 catégories avec au moins 50 questions uniques chacune (600 total) et les 7 mécaniques', () => {
+  it('couvre les 12 catégories avec 100 questions uniques chacune (1 200 total) et les 7 mécaniques', () => {
     const counts = new Map<string, number>();
     const ids = new Set<string>();
     for (const q of CURATED_QUESTIONS) {
       ids.add(q.id);
       counts.set(q.categoryId, (counts.get(q.categoryId) ?? 0) + 1);
     }
-    expect(CURATED_QUESTIONS.length).toBeGreaterThanOrEqual(600);
+    expect(CURATED_QUESTIONS.length).toBeGreaterThanOrEqual(1200);
     expect(ids.size).toBe(CURATED_QUESTIONS.length);
     for (const cat of CATEGORIES) {
-      expect(counts.get(cat.id), `Catégorie ${cat.id}`).toBeGreaterThanOrEqual(50);
+      expect(counts.get(cat.id), `Catégorie ${cat.id}`).toBeGreaterThanOrEqual(100);
     }
     const types = new Set(CURATED_QUESTIONS.map((q) => q.type));
     expect(types.size).toBe(7);
+  });
+
+  it('valide les 600 nouvelles questions originales (0 QCM, 0 Vrai/Faux, structure & données 100% cohérentes)', () => {
+    expect(ORIGINAL_600_QUESTIONS.length).toBe(600);
+    const catCounts = new Map<string, number>();
+    for (const q of ORIGINAL_600_QUESTIONS) {
+      expect(q.type).not.toBe('mcq');
+      expect(q.type).not.toBe('true_false');
+      catCounts.set(q.categoryId, (catCounts.get(q.categoryId) ?? 0) + 1);
+
+      if (q.type === 'slider_estimate') {
+        const p = q.prompt as { min: number; max: number; step: number };
+        const s = q.solution as { target: number; tolerance: number };
+        expect(s.target, q.id).toBeGreaterThanOrEqual(p.min);
+        expect(s.target, q.id).toBeLessThanOrEqual(p.max);
+        expect(p.step, q.id).toBeGreaterThan(0);
+        expect(s.tolerance, q.id).toBeGreaterThan(0);
+      } else if (q.type === 'ordering') {
+        const p = q.prompt as { items: Array<{ id: string }> };
+        const s = q.solution as { correctOrder: string[]; labelsByValue?: Record<string, string> };
+        const itemIds = p.items.map((it) => it.id).sort();
+        expect([...s.correctOrder].sort(), q.id).toEqual(itemIds);
+        expect(itemIds.length, q.id).toBe(4);
+      } else if (q.type === 'geo_pin') {
+        const s = q.solution as { lat: number; lng: number; maxRadiusKm: number };
+        expect(s.lat, q.id).toBeGreaterThanOrEqual(-90);
+        expect(s.lat, q.id).toBeLessThanOrEqual(90);
+        expect(s.lng, q.id).toBeGreaterThanOrEqual(-180);
+        expect(s.lng, q.id).toBeLessThanOrEqual(180);
+      } else if (q.type === 'quick_input') {
+        const s = q.solution as { acceptedAnswers: string[]; displayAnswer: string };
+        expect(s.acceptedAnswers.length, q.id).toBeGreaterThan(0);
+        expect(s.displayAnswer.length, q.id).toBeGreaterThan(0);
+      } else if (q.type === 'visual_logic') {
+        const p = q.prompt as { choices: string[] };
+        const s = q.solution as { correctIndex: number };
+        expect(p.choices.length, q.id).toBe(4);
+        expect(s.correctIndex, q.id).toBeGreaterThanOrEqual(0);
+        expect(s.correctIndex, q.id).toBeLessThanOrEqual(3);
+      }
+    }
+    for (const cat of CATEGORIES) {
+      expect(catCounts.get(cat.id), `Originales ${cat.id}`).toBe(50);
+    }
   });
 
   it('génère des questions procédurales déterministes (même seed = même question)', () => {

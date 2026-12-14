@@ -5,7 +5,7 @@ import { createSeededRng, generateProceduralBatch } from './procedural';
 export const CURATED_QUESTIONS: QuestionRecord[] = ALL_CURATED_QUESTIONS;
 
 const SEEN_STORAGE_KEY = 'quizpulse_seen_questions_v1';
-const MAX_SEEN_HISTORY = 550;
+const MAX_SEEN_HISTORY = 1150;
 
 /** Lit l'historique ordonné (du plus ancien au plus récent) des questions déjà jouées sur cet appareil */
 export function getSeenQuestionHistory(): string[] {

@@ -11,8 +11,11 @@ import { MUSIQUE_QUESTIONS } from './musique';
 import { SPORT_QUESTIONS } from './sport';
 import { JEUX_VIDEO_QUESTIONS } from './jeux_video';
 import { LANGUE_QUESTIONS } from './langue';
+import { ORIGINAL_600_QUESTIONS } from './original';
 
+/** 1 200 questions curatées (100 par catégorie dont 600 originales hors QCM / Vrai-Faux) */
 export const ALL_CURATED_QUESTIONS: QuestionRecord[] = [
+  ...ORIGINAL_600_QUESTIONS,
   ...LOGIQUE_QUESTIONS,
   ...MATHS_QUESTIONS,
   ...CULTURE_G_QUESTIONS,

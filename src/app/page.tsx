@@ -91,7 +91,7 @@ export default function HomePage() {
             QuizPulse
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            600+ questions, 12 catégories, 7 mécaniques interactives, duels & survie en temps réel.
+            1 200+ questions, 12 catégories, 7 mécaniques interactives, duels & survie en temps réel.
           </p>
         </section>
 
