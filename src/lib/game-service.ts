@@ -13,7 +13,13 @@ import type {
   RoundPlayerAnswer,
 } from '@/types/game';
 import { createBots, simulateBotRoundAnswer } from './game-engine/bots';
-import { getDailyChallengeQuestions, getTodayDateStr, selectQuestionsForMatch } from './game-engine/question-bank';
+import {
+  getDailyChallengeQuestions,
+  getSeenQuestionHistory,
+  getTodayDateStr,
+  markQuestionsAsSeen,
+  selectQuestionsForMatch,
+} from './game-engine/question-bank';
 import { computeEloDelta, evaluateAnswer } from './game-engine/scoring';
 import { ensureSupabaseSession, getSupabaseClient } from './supabase/client';
 import { useProfileStore } from './store/profile-store';
@@ -279,7 +285,12 @@ export const gameService = {
     if (!match) return null;
     if (match.state.status === 'playing') return match.state;
 
-    const questions = selectQuestionsForMatch(match.state.settings, `${matchId}_${Date.now()}`);
+    const questions = selectQuestionsForMatch(
+      match.state.settings,
+      `${matchId}_${Date.now()}`,
+      getSeenQuestionHistory()
+    );
+    markQuestionsAsSeen(questions.map((q) => q.id));
     match.questions = questions;
     match.state.status = 'playing';
     match.state.currentRound = 0;
@@ -336,7 +347,10 @@ export const gameService = {
 
     const questions = isDaily
       ? getDailyChallengeQuestions(getTodayDateStr())
-      : selectQuestionsForMatch(settings, matchId);
+      : selectQuestionsForMatch(settings, matchId, getSeenQuestionHistory());
+    if (!isDaily) {
+      markQuestionsAsSeen(questions.map((q) => q.id));
+    }
 
     const state: MatchState = {
       id: matchId,
@@ -409,50 +423,71 @@ export const gameService = {
 
         let playerAnswers: RoundPlayerAnswer[] | undefined;
         if (revealed) {
-          const { data: ansRows } = await sb
-            .from('round_answers')
-            .select('player_id, answer_payload, is_correct, accuracy_score, points_awarded, response_time_ms')
-            .eq('round_id', roundData.id);
+          if (Array.isArray(roundData.playerAnswers)) {
+            playerAnswers = (roundData.playerAnswers as Array<Record<string, unknown>>).map((row) => ({
+              playerId: String(row.playerId),
+              username: String(row.username || 'Joueur'),
+              avatarEmoji: String(row.avatarEmoji || '⚡'),
+              avatarColor: String(row.avatarColor || '#FF5A36'),
+              answered: Boolean(row.answered),
+              answer: (row.answer ?? undefined) as AnswerPayload | undefined,
+              isCorrect: Boolean(row.isCorrect),
+              accuracy: Number(row.accuracy || 0),
+              pointsAwarded: Number(row.pointsAwarded || 0),
+              responseTimeMs: Number(row.responseTimeMs || roundData.durationSec * 1000),
+            }));
+            const ansByPlayer = new Map(playerAnswers.map((a) => [a.playerId, a]));
+            for (const p of players) {
+              const a = ansByPlayer.get(p.playerId);
+              p.lastPoints = a?.pointsAwarded ?? 0;
+              p.lastCorrect = a?.isCorrect ?? false;
+            }
+          } else {
+            const { data: ansRows } = await sb
+              .from('round_answers')
+              .select('player_id, answer_payload, is_correct, accuracy_score, points_awarded, response_time_ms')
+              .eq('round_id', roundData.id);
 
-          const byPlayer = new Map<string, Record<string, unknown>>();
-          for (const row of ansRows || []) {
-            byPlayer.set(String(row.player_id), row as Record<string, unknown>);
-          }
+            const byPlayer = new Map<string, Record<string, unknown>>();
+            for (const row of ansRows || []) {
+              byPlayer.set(String(row.player_id), row as Record<string, unknown>);
+            }
 
-          playerAnswers = players.map((p) => {
-            const row = byPlayer.get(p.playerId);
-            if (!row) {
-              p.lastPoints = 0;
-              p.lastCorrect = false;
+            playerAnswers = players.map((p) => {
+              const row = byPlayer.get(p.playerId);
+              if (!row) {
+                p.lastPoints = 0;
+                p.lastCorrect = false;
+                return {
+                  playerId: p.playerId,
+                  username: p.username,
+                  avatarEmoji: p.avatarEmoji,
+                  avatarColor: p.avatarColor,
+                  answered: false,
+                  isCorrect: false,
+                  accuracy: 0,
+                  pointsAwarded: 0,
+                  responseTimeMs: roundData.durationSec * 1000,
+                };
+              }
+              const pts = Number(row.points_awarded || 0);
+              const ok = Boolean(row.is_correct);
+              p.lastPoints = pts;
+              p.lastCorrect = ok;
               return {
                 playerId: p.playerId,
                 username: p.username,
                 avatarEmoji: p.avatarEmoji,
                 avatarColor: p.avatarColor,
-                answered: false,
-                isCorrect: false,
-                accuracy: 0,
-                pointsAwarded: 0,
-                responseTimeMs: roundData.durationSec * 1000,
+                answered: true,
+                answer: row.answer_payload as AnswerPayload,
+                isCorrect: ok,
+                accuracy: Number(row.accuracy_score || 0),
+                pointsAwarded: pts,
+                responseTimeMs: Number(row.response_time_ms || 0),
               };
-            }
-            const pts = Number(row.points_awarded || 0);
-            const ok = Boolean(row.is_correct);
-            p.lastPoints = pts;
-            p.lastCorrect = ok;
-            return {
-              playerId: p.playerId,
-              username: p.username,
-              avatarEmoji: p.avatarEmoji,
-              avatarColor: p.avatarColor,
-              answered: true,
-              answer: row.answer_payload as AnswerPayload,
-              isCorrect: ok,
-              accuracy: Number(row.accuracy_score || 0),
-              pointsAwarded: pts,
-              responseTimeMs: Number(row.response_time_ms || 0),
-            };
-          });
+            });
+          }
         }
 
         activeRound = {

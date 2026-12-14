@@ -145,4 +145,23 @@ describe('Générateur procédural & Banque de questions', () => {
     expect(geoMaps).toHaveLength(5);
     expect(geoMaps.every((q) => q.categoryId === 'geographie' && q.type === 'geo_pin')).toBe(true);
   });
+
+  it('ne répète aucune question sur 10 parties consécutives de 10 questions', () => {
+    const seen: string[] = [];
+    const seenSet = new Set<string>();
+    for (let game = 0; game < 10; game++) {
+      const qs = selectQuestionsForMatch(
+        { categories: [], types: [], totalRounds: 10, durationSec: 15, includeProcedural: false },
+        `match_rot_${game}`,
+        seen
+      );
+      expect(qs).toHaveLength(10);
+      for (const q of qs) {
+        expect(seenSet.has(q.id)).toBe(false);
+        seenSet.add(q.id);
+        seen.push(q.id);
+      }
+    }
+    expect(seenSet.size).toBe(100);
+  });
 });

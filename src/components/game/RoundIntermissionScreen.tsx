@@ -31,7 +31,8 @@ export function RoundIntermissionScreen({
   onNextRound,
   onReaction,
 }: Props) {
-  const revealedAt = round.revealedAt ?? Date.now();
+  const [fallbackRevealedAt] = useState(() => Date.now());
+  const revealedAt = round.revealedAt ?? fallbackRevealedAt;
   const [remainingMs, setRemainingMs] = useState(INTERMISSION_SEC * 1000);
   const autoTriggeredRef = useRef(false);
 
