@@ -8,6 +8,7 @@ import { CATEGORIES, QUESTION_TYPE_META } from '@/lib/game-engine/categories';
 import { gameService } from '@/lib/game-service';
 import { useProfileStore } from '@/lib/store/profile-store';
 import { BottomNav } from '@/components/BottomNav';
+import { Mascot } from '@/components/Mascot';
 import { sound } from '@/lib/sound';
 
 const ALL_CATEGORY_IDS = CATEGORIES.map((c) => c.id);
@@ -99,16 +100,19 @@ function PrivateRoomContent() {
 
   return (
     <div className="flex min-h-[100dvh] flex-col">
-      <header className="pt-safe px-4 pb-3 pt-2">
-        <h1 className="font-display text-2xl font-bold text-white">Jouer entre Amis</h1>
-        <p className="text-xs text-slate-400">
-          Créez une salle privée sur mesure ou rejoignez avec un code à 6 caractères.
-        </p>
+      <header className="pt-safe flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-white">Soirée entre Amis</h1>
+          <p className="text-xs text-slate-300">
+            Créez une salle privée sur mesure ou rejoignez avec un code à 6 caractères.
+          </p>
+        </div>
+        <Mascot mood="party" size="sm" />
       </header>
 
       <main className="flex-1 space-y-5 px-4 pb-6">
         {/* Switch Créer / Rejoindre */}
-        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-[#151B24] p-1.5">
+        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-[#1B2744] p-1.5">
           <button
             type="button"
             onClick={() => {

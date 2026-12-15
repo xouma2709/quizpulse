@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
-  ChevronRight,
   Crown,
   Flame,
+  RefreshCw,
   Sparkles,
   Swords,
   Users,
@@ -21,8 +21,44 @@ import { gameService } from '@/lib/game-service';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { BottomNav } from '@/components/BottomNav';
 import { InstallAppButton } from '@/components/InstallAppButton';
+import { Mascot } from '@/components/Mascot';
 import { sound } from '@/lib/sound';
 import type { CategoryId } from '@/types/game';
+
+const QUICK_MODES = [
+  {
+    id: 'duel',
+    title: 'Duel 1v1',
+    sub: 'Classé ELO • 7 manches',
+    href: '/matchmaking?mode=duel_1v1',
+    icon: Swords,
+    color: 'text-[#33A8FF]',
+  },
+  {
+    id: 'br',
+    title: 'Battle Royale',
+    sub: '2 vies • Dernier debout',
+    href: '/matchmaking?mode=battle_royale',
+    icon: Crown,
+    color: 'text-[#FFC83D]',
+  },
+  {
+    id: 'room',
+    title: 'Entre Amis',
+    sub: 'Salon privé • Code & QR',
+    href: '/room/new',
+    icon: Users,
+    color: 'text-[#1FD18B]',
+  },
+  {
+    id: 'solo',
+    title: 'Solo Libre',
+    sub: 'Choisis tes thèmes',
+    href: '/solo',
+    icon: Sparkles,
+    color: 'text-[#FF5263]',
+  },
+] as const;
 
 export default function HomePage() {
   const router = useRouter();
@@ -30,8 +66,16 @@ export default function HomePage() {
   const dailyAttempt = useProfileStore((s) => s.dailyAttemptToday);
   const [muted, setMuted] = useState(() => sound.isMuted());
   const [launchingCat, setLaunchingCat] = useState<CategoryId | null>(null);
+  const [modeIndex, setModeIndex] = useState(0);
 
   const league = getLeagueForElo(profile.eloRating);
+  const activeMode = QUICK_MODES[modeIndex];
+  const ActiveModeIcon = activeMode.icon;
+
+  const cycleMode = () => {
+    sound.tap();
+    setModeIndex((i) => (i + 1) % QUICK_MODES.length);
+  };
 
   const launchQuickCategory = async (categoryId: CategoryId) => {
     if (launchingCat) return;
@@ -50,171 +94,152 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      {/* Header compact mobile */}
-      <header className="pt-safe flex items-center justify-between px-4 pb-3">
-        <Link href="/profile" className="flex items-center gap-3">
-          <AvatarBadge emoji={profile.avatarEmoji} color={profile.avatarColor} size="md" />
+    <div className="relative flex min-h-[100dvh] flex-col overflow-hidden">
+      {/* Décor géométrique d'arène */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-[20%] top-40 h-56 w-[140%] -rotate-6 bg-[#16213D]" />
+        <div className="absolute left-1/2 top-24 h-80 w-80 -translate-x-1/2 rounded-full border-[26px] border-[#33A8FF]/[0.05]" />
+      </div>
+
+      {/* HUD supérieur */}
+      <header className="pt-safe relative z-10 flex items-center justify-between gap-2 px-4 pb-2">
+        <Link
+          href="/profile"
+          onClick={() => sound.tap()}
+          className="flex items-center gap-2.5 rounded-2xl bg-[#1B2744] py-1.5 pl-1.5 pr-3 shadow-[0_4px_0_#0B1120]"
+        >
+          <AvatarBadge emoji={profile.avatarEmoji} color={profile.avatarColor} size="sm" />
           <div>
-            <p className="font-display text-base font-bold leading-tight text-white">
+            <p className="font-display text-sm font-extrabold leading-tight text-white">
               {profile.username}
             </p>
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-              <span>{league.emoji}</span>
-              <span style={{ color: league.color }}>{league.name}</span>
+            <p className="flex items-center gap-1 text-[11px] font-bold text-[#FFC83D]">
+              <span>{league.name}</span>
               <span>•</span>
-              <span>{profile.eloRating} ELO</span>
+              <span>{profile.eloRating}</span>
             </p>
           </div>
         </Link>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#151B24] px-2.5 py-1.5 text-xs font-bold text-amber-300">
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 rounded-xl bg-[#1B2744] px-2.5 py-1.5 font-display text-xs font-extrabold text-[#FFC83D] shadow-[0_4px_0_#0B1120]">
             <Crown className="h-3.5 w-3.5" />
             <span>{profile.crowns}</span>
           </div>
+          {profile.dailyStreak > 0 && (
+            <div className="flex items-center gap-1 rounded-xl bg-[#1B2744] px-2.5 py-1.5 font-display text-xs font-extrabold text-orange-400 shadow-[0_4px_0_#0B1120]">
+              <Flame className="h-3.5 w-3.5" />
+              <span>{profile.dailyStreak}j</span>
+            </div>
+          )}
           <button
             type="button"
             aria-label={muted ? 'Activer le son' : 'Couper le son'}
             onClick={() => setMuted(sound.toggleMute())}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#151B24] text-slate-300 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#1B2744] text-slate-300 shadow-[0_4px_0_#0B1120] hover:text-white"
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
         </div>
       </header>
 
-      <main className="flex-1 space-y-5 px-4 pb-6">
-        {/* Titre éditorial épuré */}
-        <section className="pt-1">
-          <h1 className="font-display text-3xl font-bold leading-tight text-white">
-            QuizPulse
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            1 200+ questions, 12 catégories, 7 mécaniques interactives, duels & survie en temps réel.
-          </p>
-        </section>
-
+      <main className="relative z-10 flex flex-1 flex-col gap-5 px-4 pb-6">
         <InstallAppButton variant="banner" />
 
-        {/* Carte Hero — Défi Quotidien */}
-        <Link
-          href="/daily"
-          onClick={() => sound.tap()}
-          className="btn-tactile block rounded-3xl border border-amber-400/25 border-b-4 border-b-amber-700/70 bg-gradient-to-br from-[#231B12] via-[#1C1917] to-[#151B24] p-4"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  <CalendarDays className="h-3 w-3" /> Défi du jour
-                </span>
-                {profile.dailyStreak > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-xs font-bold text-orange-400">
-                    <Flame className="h-3.5 w-3.5" /> {profile.dailyStreak}j
-                  </span>
-                )}
-              </div>
-              <h2 className="font-display text-lg font-bold text-white">
-                {dailyAttempt
-                  ? `Terminé : ${dailyAttempt.score.toLocaleString('fr-FR')} pts (${dailyAttempt.correctCount}/10)`
-                  : '10 questions mondiales identiques'}
-              </h2>
-              <p className="text-xs text-slate-400">
-                {dailyAttempt
-                  ? 'Voir le classement du jour et partager votre grille'
-                  : 'QCM, carte, logique visuelle, curseur et calcul mental'}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-slate-950 font-bold">
-              <ChevronRight className="h-6 w-6" />
-            </div>
-          </div>
-        </Link>
+        {/* Scène Centrale avec Logo + Mascotte sur Podium */}
+        <section className="flex flex-col items-center pt-1 text-center">
+          <h1 className="font-display text-4xl font-black tracking-tight text-white">
+            Quiz<span className="text-[#FFC83D]">Pulse</span>
+          </h1>
 
-        {/* Les 4 Modes de Jeu */}
+          <div className="mt-2">
+            <Mascot
+              mood="idle"
+              size="hero"
+              withPodium
+              speech={
+                dailyAttempt
+                  ? `Bravo ! ${dailyAttempt.correctCount}/10 au Défi du jour !`
+                  : 'On se fait une partie entre amis ?'
+              }
+            />
+          </div>
+        </section>
+
+        {/* Deck d'actions principales (3 tuiles + sélecteur & gros bouton JOUER) */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-slate-200">Modes de jeu</h2>
-            <span className="text-xs font-medium text-slate-500">Temps réel</span>
-          </div>
-
-          {/* Bouton principal : Duel 1v1 & Arène */}
-          <Link
-            href="/matchmaking?mode=duel_1v1"
-            onClick={() => sound.tap()}
-            className="btn-tactile flex items-center justify-between rounded-3xl border border-[#FF5A36]/40 border-b-4 border-b-[#B52F12] bg-[#FF5A36] p-4 text-white"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-black/20">
-                <Swords className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="font-display text-lg font-bold leading-tight">Duel 1v1 & Arène</h3>
-                <p className="text-xs text-orange-100/90">Matchmaking classé ELO • 7 ou 8 manches</p>
-              </div>
-            </div>
-            <ChevronRight className="h-5 w-5 opacity-90" />
-          </Link>
-
-          <div className="grid grid-cols-2 gap-3">
-            {/* Battle Royale */}
+          <div className="grid grid-cols-3 gap-2.5">
             <Link
-              href="/matchmaking?mode=battle_royale"
+              href="/daily"
               onClick={() => sound.tap()}
-              className="btn-tactile surface-card flex flex-col justify-between rounded-3xl border-b-4 border-b-[#080B10] p-4"
+              className="btn-tactile btn-coral flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
             >
-              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
-                <Crown className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="font-display text-base font-bold text-white">Battle Royale</h3>
-                <p className="mt-0.5 text-xs text-slate-400">2 vies • Dernier survivant</p>
-              </div>
+              <CalendarDays className="h-6 w-6" />
+              <span className="font-display text-xs font-extrabold leading-tight">
+                Défi du Jour
+              </span>
             </Link>
 
-            {/* Salles Privées entre amis */}
             <Link
               href="/room/new"
               onClick={() => sound.tap()}
-              className="btn-tactile surface-card flex flex-col justify-between rounded-3xl border-b-4 border-b-[#080B10] p-4"
+              className="btn-tactile btn-mint flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
             >
-              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-400">
-                <Users className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="font-display text-base font-bold text-white">Entre Amis</h3>
-                <p className="mt-0.5 text-xs text-slate-400">Salle privée + code & QR</p>
-              </div>
+              <Users className="h-6 w-6" />
+              <span className="font-display text-xs font-extrabold leading-tight">
+                Entre Amis
+              </span>
+            </Link>
+
+            <Link
+              href="/matchmaking?mode=battle_royale"
+              onClick={() => sound.tap()}
+              className="btn-tactile btn-sky flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
+            >
+              <Crown className="h-6 w-6" />
+              <span className="font-display text-xs font-extrabold leading-tight">
+                Battle Royale
+              </span>
             </Link>
           </div>
 
-          {/* Entraînement Solo sur mesure */}
-          <Link
-            href="/solo"
-            onClick={() => sound.tap()}
-            className="btn-tactile surface-card flex items-center justify-between rounded-2xl border-b-4 border-b-[#080B10] px-4 py-3.5"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/15 text-teal-400">
-                <Sparkles className="h-5 w-5" />
+          <div className="flex items-stretch gap-2.5">
+            <button
+              type="button"
+              onClick={cycleMode}
+              className="btn-tactile flex flex-1 items-center justify-between rounded-2xl bg-[#1B2744] px-3.5 py-3 text-left shadow-[0_5px_0_#0B1120]"
+            >
+              <div className="flex items-center gap-2.5">
+                <ActiveModeIcon className={`h-6 w-6 shrink-0 ${activeMode.color}`} />
+                <div>
+                  <div className="font-display text-sm font-extrabold leading-tight text-white">
+                    {activeMode.title}
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-400">
+                    {activeMode.sub}
+                  </div>
+                </div>
               </div>
-              <div>
-                <h3 className="font-display text-sm font-bold text-white">Solo & Entraînement libre</h3>
-                <p className="text-xs text-slate-400">Choisissez vos thèmes et vos mécaniques</p>
-              </div>
-            </div>
-            <ChevronRight className="h-4 w-4 text-slate-500" />
-          </Link>
+              <RefreshCw className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
+
+            <Link
+              href={activeMode.href}
+              onClick={() => sound.tap()}
+              className="btn-tactile btn-gold flex items-center justify-center rounded-2xl px-7 font-display text-xl font-black tracking-wide"
+            >
+              JOUER
+            </Link>
+          </div>
         </section>
 
         {/* Lancement rapide par catégorie */}
-        <section className="space-y-3">
+        <section className="space-y-3 pt-1">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-slate-200">
+            <h2 className="font-display text-base font-extrabold text-white">
               12 Univers à explorer
             </h2>
-            <Link href="/solo" className="text-xs font-semibold text-[#FF5A36]">
+            <Link href="/solo" className="font-display text-xs font-bold text-[#FFC83D]">
               Tout filtrer
             </Link>
           </div>
@@ -226,19 +251,19 @@ export default function HomePage() {
                 type="button"
                 disabled={launchingCat !== null}
                 onClick={() => launchQuickCategory(cat.id)}
-                className="btn-tactile surface-card flex flex-col items-start rounded-2xl border-b-4 border-b-[#080B10] p-3 text-left hover:bg-[#222B3A]"
+                className="btn-tactile surface-card flex flex-col items-start rounded-2xl p-3 text-left hover:bg-[#273966]"
               >
                 <div className="flex w-full items-center justify-between">
                   <span className="text-2xl" aria-hidden>
                     {cat.emoji}
                   </span>
                   {cat.isProcedural && (
-                    <span title="Questions infinies" className="text-amber-400">
+                    <span title="Questions infinies" className="text-[#FFC83D]">
                       <Zap className="h-3.5 w-3.5" />
                     </span>
                   )}
                 </div>
-                <span className="mt-2 font-display text-xs font-bold leading-tight text-slate-100">
+                <span className="mt-2 font-display text-xs font-extrabold leading-tight text-slate-100">
                   {launchingCat === cat.id ? 'Lancement...' : cat.shortName}
                 </span>
               </button>

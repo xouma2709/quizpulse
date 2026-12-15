@@ -8,6 +8,7 @@ import { CATEGORIES, QUESTION_TYPE_META } from '@/lib/game-engine/categories';
 import { gameService } from '@/lib/game-service';
 import { useProfileStore } from '@/lib/store/profile-store';
 import { BottomNav } from '@/components/BottomNav';
+import { Mascot } from '@/components/Mascot';
 import { sound } from '@/lib/sound';
 
 const ALL_CATEGORY_IDS = CATEGORIES.map((c) => c.id);
@@ -64,11 +65,14 @@ export default function SoloPage() {
 
   return (
     <div className="flex min-h-[100dvh] flex-col">
-      <header className="pt-safe px-4 pb-3 pt-2">
-        <h1 className="font-display text-2xl font-bold text-white">Solo & Entraînement</h1>
-        <p className="text-xs text-slate-400">
-          Tout est actif par défaut : touchez les thèmes ou formats que vous voulez retirer.
-        </p>
+      <header className="pt-safe flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-white">Solo & Entraînement</h1>
+          <p className="text-xs text-slate-300">
+            Tout est actif par défaut : touchez les thèmes ou formats que vous voulez retirer.
+          </p>
+        </div>
+        <Mascot mood="happy" size="sm" />
       </header>
 
       <main className="flex-1 space-y-4 px-4 pb-6">

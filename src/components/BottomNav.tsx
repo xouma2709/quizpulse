@@ -19,7 +19,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navigation principale"
-      className="pb-safe sticky bottom-0 z-30 mt-auto border-t border-white/[0.08] bg-[#0D1117]/95 backdrop-blur-md"
+      className="pb-safe sticky bottom-0 z-30 mt-auto border-t border-white/[0.08] bg-[#0B1120]/95 backdrop-blur-md"
     >
       <div className="grid grid-cols-5 px-2 pt-2">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
@@ -29,8 +29,8 @@ export function BottomNav() {
               key={href}
               href={href}
               onClick={() => sound.tap()}
-              className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors ${
-                active ? 'text-[#FF5A36]' : 'text-slate-400 hover:text-slate-200'
+              className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 font-display text-[11px] font-bold transition-colors ${
+                active ? 'text-[#FFC83D]' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Icon className={`h-5 w-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.9]'}`} />

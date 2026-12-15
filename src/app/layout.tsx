@@ -1,18 +1,18 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, Space_Grotesk } from 'next/font/google';
+import { Outfit, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { AppBootstrap } from '@/components/AppBootstrap';
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   variable: '--font-sans',
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['500', '600', '700', '800'],
 });
 
-const spaceGrotesk = Space_Grotesk({
+const outfit = Outfit({
   subsets: ['latin'],
   variable: '--font-display',
-  weight: ['600', '700'],
+  weight: ['600', '700', '800', '900'],
 });
 
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0D1117',
+  themeColor: '#11192E',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -42,10 +42,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${plusJakarta.variable} ${spaceGrotesk.variable}`}>
-      <body className="min-h-[100dvh] bg-[#0D1117] text-slate-50 antialiased selection:bg-[#FF5A36]/30">
+    <html lang="fr" className={`${plusJakarta.variable} ${outfit.variable}`}>
+      <body className="min-h-[100dvh] bg-[#090E1A] text-slate-50 antialiased selection:bg-[#FFC83D]/30">
         <AppBootstrap />
-        <div className="mx-auto flex min-h-[100dvh] w-full max-w-[480px] flex-col bg-[#0D1117] shadow-2xl md:border-x md:border-white/[0.06]">
+        <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[480px] flex-col overflow-x-hidden bg-[#11192E] shadow-2xl md:border-x md:border-white/[0.08]">
           {children}
         </div>
       </body>

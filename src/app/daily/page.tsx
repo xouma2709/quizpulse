@@ -10,6 +10,7 @@ import { getTodayDateStr } from '@/lib/game-engine/question-bank';
 import { getLeagueForElo } from '@/lib/game-engine/categories';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { BottomNav } from '@/components/BottomNav';
+import { Mascot } from '@/components/Mascot';
 import { sound } from '@/lib/sound';
 
 export default function DailyPage() {
@@ -72,8 +73,8 @@ export default function DailyPage() {
       <header className="pt-safe px-4 pb-3 pt-2">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="font-display text-2xl font-bold text-white">Défi & Classements</h1>
-            <p className="text-xs text-slate-400">
+            <h1 className="font-display text-2xl font-extrabold text-white">Défi & Classements</h1>
+            <p className="text-xs text-slate-300">
               {today ? `Édition du ${today} • ` : ''}10 questions identiques pour tous
             </p>
           </div>
@@ -87,6 +88,13 @@ export default function DailyPage() {
       <main className="flex-1 space-y-5 px-4 pb-6">
         {/* Carte Statut du jour */}
         <section className="surface-card rounded-3xl p-5">
+          <div className="mb-3 flex justify-center">
+            <Mascot
+              mood={dailyAttempt ? 'celebrate' : 'happy'}
+              size="md"
+              withPodium
+            />
+          </div>
           {dailyAttempt ? (
             <div className="space-y-4 text-center">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300">

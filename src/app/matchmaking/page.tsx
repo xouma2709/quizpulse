@@ -7,6 +7,7 @@ import { useProfileStore } from '@/lib/store/profile-store';
 import { getLeagueForElo } from '@/lib/game-engine/categories';
 import { gameService } from '@/lib/game-service';
 import { BottomNav } from '@/components/BottomNav';
+import { Mascot } from '@/components/Mascot';
 import { sound } from '@/lib/sound';
 
 type CompetitiveMode = 'duel_1v1' | 'arena' | 'battle_royale';
@@ -117,20 +118,15 @@ function MatchmakingContent() {
         {/* Sélecteur des 3 modes compétitifs */}
         {searching ? (
           <div className="surface-card flex flex-1 flex-col items-center justify-center gap-5 rounded-3xl p-8 text-center">
-            <div className="relative flex h-24 w-24 items-center justify-center">
-              <div className="absolute inset-0 animate-ping rounded-full bg-[#FF5A36]/25" />
-              <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-[#FF5A36]/20 text-[#FF5A36]">
-                <Radio className="h-9 w-9" />
-              </div>
-            </div>
+            <Mascot mood="thinking" size="lg" withPodium speech={statusText} />
             <div>
-              <h2 className="font-display text-xl font-bold text-white">Matchmaking en cours</h2>
-              <p className="mt-1 text-sm text-slate-400">{statusText}</p>
+              <h2 className="font-display text-xl font-extrabold text-white">Matchmaking en cours</h2>
+              <p className="mt-1 text-xs text-slate-300">Prépare-toi, la partie va démarrer !</p>
             </div>
             <button
               type="button"
               onClick={() => setSearching(false)}
-              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-slate-400 hover:text-white"
+              className="rounded-xl border border-white/15 bg-[#1B2744] px-4 py-2 text-xs font-bold text-slate-300 hover:text-white"
             >
               Annuler
             </button>
