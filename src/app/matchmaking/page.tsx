@@ -1,8 +1,9 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Crown, Radio, Swords, Users } from 'lucide-react';
+import { ChevronRight, Crown, KeyRound, Swords, Users } from 'lucide-react';
 import { useProfileStore } from '@/lib/store/profile-store';
 import { getLeagueForElo } from '@/lib/game-engine/categories';
 import { gameService } from '@/lib/game-service';
@@ -169,6 +170,29 @@ function MatchmakingContent() {
                 </button>
               );
             })}
+
+            {/* Partie Privée (Entre Amis) */}
+            <Link
+              href="/room/new"
+              onClick={() => sound.tap()}
+              className="btn-tactile flex w-full items-center gap-3.5 rounded-3xl border border-[#1FD18B]/35 border-b-4 border-b-[#0E9660] bg-[#142B30] p-4 text-left transition-colors hover:bg-[#19363C]"
+            >
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1FD18B]/20 text-[#1FD18B]">
+                <KeyRound className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-extrabold text-white">Partie Privée</h2>
+                  <span className="rounded-lg bg-[#1FD18B]/20 px-2 py-0.5 text-[11px] font-bold text-[#1FD18B]">
+                    Entre Amis
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  Créez une salle sur mesure ou rejoignez vos amis avec un code & QR.
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-[#1FD18B]" />
+            </Link>
           </div>
         )}
 
@@ -176,7 +200,7 @@ function MatchmakingContent() {
           <button
             type="button"
             onClick={startQueue}
-            className="btn-tactile flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-[#C73717] bg-[#FF5A36] font-display text-lg font-bold text-white"
+            className="btn-tactile btn-gold flex h-14 w-full items-center justify-center gap-2 rounded-2xl font-display text-lg font-black"
           >
             Trouver une partie maintenant
           </button>
@@ -190,7 +214,7 @@ function MatchmakingContent() {
 
 export default function MatchmakingPage() {
   return (
-    <Suspense fallback={<div className="min-h-[100dvh] bg-[#0D1117]" />}>
+    <Suspense fallback={<div className="min-h-[100dvh] bg-[#11192E]" />}>
       <MatchmakingContent />
     </Suspense>
   );

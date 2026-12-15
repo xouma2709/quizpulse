@@ -7,7 +7,7 @@ import { sound } from '@/lib/sound';
 
 const LEFT_ITEMS = [
   { href: '/', label: 'Accueil', icon: Home },
-  { href: '/room/new', label: 'Amis', icon: Users },
+  { href: '/friends', label: 'Amis', icon: Users },
 ];
 
 const RIGHT_ITEMS = [
@@ -17,7 +17,10 @@ const RIGHT_ITEMS = [
 
 export function BottomNav() {
   const pathname = usePathname();
-  const playActive = pathname.startsWith('/matchmaking') || pathname.startsWith('/play');
+  const playActive =
+    pathname.startsWith('/matchmaking') ||
+    pathname.startsWith('/room') ||
+    pathname.startsWith('/play');
 
   return (
     <nav

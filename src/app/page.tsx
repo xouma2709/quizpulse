@@ -6,11 +6,7 @@ import {
   CalendarDays,
   Crown,
   Flame,
-  Play,
-  RefreshCw,
-  Sparkles,
-  Swords,
-  Users,
+  KeyRound,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -21,55 +17,12 @@ import { BottomNav } from '@/components/BottomNav';
 import { Mascot } from '@/components/Mascot';
 import { sound } from '@/lib/sound';
 
-const QUICK_MODES = [
-  {
-    id: 'duel',
-    title: 'Duel 1v1',
-    sub: 'Classé ELO • 7 manches',
-    href: '/matchmaking?mode=duel_1v1',
-    icon: Swords,
-    color: 'text-[#33A8FF]',
-  },
-  {
-    id: 'br',
-    title: 'Battle Royale',
-    sub: '2 vies • Dernier debout',
-    href: '/matchmaking?mode=battle_royale',
-    icon: Crown,
-    color: 'text-[#FFC83D]',
-  },
-  {
-    id: 'room',
-    title: 'Entre Amis',
-    sub: 'Salon privé • Code & QR',
-    href: '/room/new',
-    icon: Users,
-    color: 'text-[#1FD18B]',
-  },
-  {
-    id: 'solo',
-    title: 'Solo Libre',
-    sub: '12 thèmes au choix',
-    href: '/solo',
-    icon: Sparkles,
-    color: 'text-[#FF5263]',
-  },
-] as const;
-
 export default function HomePage() {
   const profile = useProfileStore((s) => s.profile);
   const dailyAttempt = useProfileStore((s) => s.dailyAttemptToday);
   const [muted, setMuted] = useState(() => sound.isMuted());
-  const [modeIndex, setModeIndex] = useState(0);
 
   const league = getLeagueForElo(profile.eloRating);
-  const activeMode = QUICK_MODES[modeIndex];
-  const ActiveModeIcon = activeMode.icon;
-
-  const cycleMode = () => {
-    sound.tap();
-    setModeIndex((i) => (i + 1) % QUICK_MODES.length);
-  };
 
   return (
     <div className="relative flex h-[100dvh] flex-col overflow-hidden">
@@ -122,38 +75,37 @@ export default function HomePage() {
       </header>
 
       {/* Zone principale sans scroll : tient toujours dans 100dvh */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-4 pb-5 pt-2">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-4 pb-7 pt-2">
         {/* Scène Centrale : Logo + Daisy sur Podium */}
         <section className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
-          <h1 className="font-display text-3xl font-black tracking-tight text-white sm:text-4xl">
+          <h1 className="font-display text-4xl font-black tracking-tight text-white">
             Quiz<span className="text-[#FFC83D]">Pulse</span>
           </h1>
 
-          <div className="mt-2">
+          <div className="mt-3">
             <Mascot
               mood="idle"
-              size="lg"
+              size="hero"
               withPodium
               speech={
                 dailyAttempt
                   ? `Bravo ! ${dailyAttempt.correctCount}/10 au Défi du jour !`
-                  : 'On se fait une partie ?'
+                  : 'Prêt pour une partie ?'
               }
             />
           </div>
         </section>
 
-        {/* Deck d'actions toujours visible au-dessus de la barre du bas */}
-        <section className="shrink-0 space-y-2.5">
-          {/* 3 tuiles rapides */}
-          <div className="grid grid-cols-3 gap-2">
+        {/* 3 raccourcis rapides au-dessus de la barre du bas */}
+        <section className="shrink-0">
+          <div className="grid grid-cols-3 gap-2.5">
             <Link
               href="/daily"
               onClick={() => sound.tap()}
-              className="btn-tactile btn-coral flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-center"
+              className="btn-tactile btn-coral flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
             >
               <CalendarDays className="h-5 w-5" />
-              <span className="font-display text-[11px] font-extrabold leading-tight">
+              <span className="font-display text-xs font-extrabold leading-tight">
                 Défi du Jour
               </span>
             </Link>
@@ -161,54 +113,23 @@ export default function HomePage() {
             <Link
               href="/room/new"
               onClick={() => sound.tap()}
-              className="btn-tactile btn-mint flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-center"
+              className="btn-tactile btn-mint flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
             >
-              <Users className="h-5 w-5" />
-              <span className="font-display text-[11px] font-extrabold leading-tight">
-                Entre Amis
+              <KeyRound className="h-5 w-5" />
+              <span className="font-display text-xs font-extrabold leading-tight">
+                Partie Privée
               </span>
             </Link>
 
             <Link
               href="/matchmaking?mode=battle_royale"
               onClick={() => sound.tap()}
-              className="btn-tactile btn-sky flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-center"
+              className="btn-tactile btn-sky flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
             >
               <Crown className="h-5 w-5" />
-              <span className="font-display text-[11px] font-extrabold leading-tight">
+              <span className="font-display text-xs font-extrabold leading-tight">
                 Battle Royale
               </span>
-            </Link>
-          </div>
-
-          {/* Sélecteur de mode + Gros bouton JOUER */}
-          <div className="flex items-stretch gap-2.5">
-            <button
-              type="button"
-              onClick={cycleMode}
-              className="btn-tactile flex flex-1 items-center justify-between rounded-2xl bg-[#1B2744] px-3 py-2.5 text-left shadow-[0_5px_0_#0B1120]"
-            >
-              <div className="flex items-center gap-2.5">
-                <ActiveModeIcon className={`h-5 w-5 shrink-0 ${activeMode.color}`} />
-                <div>
-                  <div className="font-display text-sm font-extrabold leading-tight text-white">
-                    {activeMode.title}
-                  </div>
-                  <div className="text-[11px] font-semibold text-slate-400">
-                    {activeMode.sub}
-                  </div>
-                </div>
-              </div>
-              <RefreshCw className="h-4 w-4 shrink-0 text-slate-400" />
-            </button>
-
-            <Link
-              href={activeMode.href}
-              onClick={() => sound.tap()}
-              className="btn-tactile btn-gold flex items-center justify-center gap-1.5 rounded-2xl px-6 font-display text-lg font-black tracking-wide"
-            >
-              <Play className="h-5 w-5 fill-current" />
-              <span>JOUER</span>
             </Link>
           </div>
         </section>
