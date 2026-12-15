@@ -17,37 +17,33 @@ const MODES: Array<{
   id: CompetitiveMode;
   title: string;
   subtitle: string;
-  players: string;
-  rounds: string;
+  badge: string;
   icon: typeof Swords;
   accent: string;
 }> = [
   {
     id: 'duel_1v1',
     title: 'Duel 1v1 Classé',
-    subtitle: 'Face-à-face rapide contre un adversaire de votre niveau ELO.',
-    players: '2 joueurs',
-    rounds: '7 manches variées',
+    subtitle: 'Face-à-face rapide • 7 manches',
+    badge: '2 joueurs',
     icon: Swords,
-    accent: '#FF5A36',
+    accent: '#FF5263',
   },
   {
     id: 'arena',
     title: 'Arène Publique',
-    subtitle: 'Course aux points à 6 joueurs sur toutes les catégories.',
-    players: '6 joueurs',
-    rounds: '8 manches',
+    subtitle: 'Course aux points • 8 manches',
+    badge: '6 joueurs',
     icon: Users,
-    accent: '#0EA5E9',
+    accent: '#33A8FF',
   },
   {
     id: 'battle_royale',
-    title: 'Battle Royale Survie',
-    subtitle: '2 vies au départ. Chaque erreur vous rapproche de l\'élimination !',
-    players: '10 joueurs',
-    rounds: 'Jusqu\'au dernier survivant',
+    title: 'Battle Royale',
+    subtitle: '2 vies • Dernier survivant',
+    badge: '10 joueurs',
     icon: Crown,
-    accent: '#10B981',
+    accent: '#FFC83D',
   },
 ];
 
@@ -61,7 +57,7 @@ function MatchmakingContent() {
     paramMode && ['duel_1v1', 'arena', 'battle_royale'].includes(paramMode) ? paramMode : 'duel_1v1'
   );
   const [searching, setSearching] = useState(false);
-  const [statusText, setStatusText] = useState('Recherche d\'adversaires calibrés...');
+  const [statusText, setStatusText] = useState("Recherche d'adversaires calibrés...");
 
   useEffect(() => {
     if (paramMode && ['duel_1v1', 'arena', 'battle_royale'].includes(paramMode)) {
@@ -89,39 +85,28 @@ function MatchmakingContent() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <header className="pt-safe shrink-0 px-4 pb-3 pt-2">
-        <h1 className="font-display text-2xl font-extrabold text-white">Jouer</h1>
-        <p className="text-xs text-slate-300">
-          Choisissez un mode compétitif ou lancez une partie privée entre amis.
-        </p>
+      <header className="pt-safe flex shrink-0 items-center justify-between px-4 pb-2 pt-2">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-white">Jouer</h1>
+          <p className="text-[11px] font-semibold text-slate-300">
+            {league.emoji}{' '}
+            <span style={{ color: league.color }}>{league.name}</span> • {profile.eloRating} ELO
+          </p>
+        </div>
+        <div className="flex items-center gap-1 rounded-xl bg-[#1B2744] px-2.5 py-1.5 font-display text-xs font-extrabold text-[#FFC83D] shadow-[0_3px_0_#0B1120]">
+          <Crown className="h-3.5 w-3.5" />
+          <span>{profile.crowns}</span>
+        </div>
       </header>
 
-      <main className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6">
-        {/* Carte Ligue actuelle */}
-        <div className="surface-card flex items-center justify-between rounded-3xl p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 text-2xl">
-              {league.emoji}
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-400">Votre ligue actuelle</p>
-              <p className="font-display text-xl font-bold" style={{ color: league.color }}>
-                {league.name} • {profile.eloRating} ELO
-              </p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="font-display text-lg font-bold text-amber-300">{profile.crowns} 👑</p>
-            <p className="text-[11px] text-slate-400">Couronnes BR</p>
-          </div>
-        </div>
-
-        {/* Sélecteur des 3 modes compétitifs */}
+      <main className="flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-hidden px-4 pb-6 pt-1">
         {searching ? (
-          <div className="surface-card flex flex-1 flex-col items-center justify-center gap-5 rounded-3xl p-8 text-center">
+          <div className="surface-card flex flex-1 flex-col items-center justify-center gap-4 rounded-3xl p-6 text-center">
             <Mascot mood="thinking" size="lg" withPodium speech={statusText} />
             <div>
-              <h2 className="font-display text-xl font-extrabold text-white">Matchmaking en cours</h2>
+              <h2 className="font-display text-xl font-extrabold text-white">
+                Matchmaking en cours
+              </h2>
               <p className="mt-1 text-xs text-slate-300">Prépare-toi, la partie va démarrer !</p>
             </div>
             <button
@@ -133,77 +118,82 @@ function MatchmakingContent() {
             </button>
           </div>
         ) : (
-          <div className="space-y-3">
-            {MODES.map((m) => {
-              const Icon = m.icon;
-              const isSelected = selected === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    sound.tap();
-                    setSelected(m.id);
-                  }}
-                  className={`btn-tactile flex w-full items-start gap-3.5 rounded-3xl border border-b-4 p-4 text-left transition-colors ${
-                    isSelected
-                      ? 'border-[#FF5A36] border-b-[#B52F12] bg-[#211A1B]'
-                      : 'border-white/10 border-b-[#080B10] bg-[#161C26]'
-                  }`}
-                >
-                  <div
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
-                    style={{ backgroundColor: `${m.accent}22`, color: m.accent }}
+          <>
+            <div className="flex flex-1 flex-col justify-center gap-2.5">
+              {MODES.map((m) => {
+                const Icon = m.icon;
+                const isSelected = selected === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      sound.tap();
+                      setSelected(m.id);
+                    }}
+                    className={`btn-tactile flex w-full items-center gap-3 rounded-2xl border border-b-4 px-3.5 py-3 text-left transition-colors ${
+                      isSelected
+                        ? 'border-[#FFC83D] border-b-[#C98A00] bg-[#1F2E52]'
+                        : 'border-white/10 border-b-[#0B1120] bg-[#172340]'
+                    }`}
                   >
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-display text-base font-bold text-white">{m.title}</h2>
-                      <span className="rounded-lg bg-white/5 px-2 py-0.5 text-[11px] font-bold text-slate-300">
-                        {m.players}
-                      </span>
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                      style={{ backgroundColor: `${m.accent}22`, color: m.accent }}
+                    >
+                      <Icon className="h-5 w-5" />
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-400">{m.subtitle}</p>
-                    <p className="mt-1.5 text-[11px] font-bold text-slate-300">{m.rounds}</p>
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="truncate font-display text-sm font-extrabold text-white">
+                          {m.title}
+                        </h2>
+                        <span className="shrink-0 rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                          {m.badge}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-300">
+                        {m.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
 
-            {/* Partie Privée (Entre Amis) */}
-            <Link
-              href="/room/new"
-              onClick={() => sound.tap()}
-              className="btn-tactile flex w-full items-center gap-3.5 rounded-3xl border border-[#1FD18B]/35 border-b-4 border-b-[#0E9660] bg-[#142B30] p-4 text-left transition-colors hover:bg-[#19363C]"
-            >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1FD18B]/20 text-[#1FD18B]">
-                <KeyRound className="h-6 w-6" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-base font-extrabold text-white">Partie Privée</h2>
-                  <span className="rounded-lg bg-[#1FD18B]/20 px-2 py-0.5 text-[11px] font-bold text-[#1FD18B]">
-                    Entre Amis
-                  </span>
+              {/* Partie Privée (Entre Amis) */}
+              <Link
+                href="/room/new"
+                onClick={() => sound.tap()}
+                className="btn-tactile flex w-full items-center gap-3 rounded-2xl border border-[#1FD18B]/35 border-b-4 border-b-[#0E9660] bg-[#142B30] px-3.5 py-3 text-left transition-colors hover:bg-[#19363C]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1FD18B]/20 text-[#1FD18B]">
+                  <KeyRound className="h-5 w-5" />
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                  Créez une salle sur mesure ou rejoignez vos amis avec un code & QR.
-                </p>
-              </div>
-              <ChevronRight className="h-5 w-5 shrink-0 text-[#1FD18B]" />
-            </Link>
-          </div>
-        )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="truncate font-display text-sm font-extrabold text-white">
+                      Partie Privée
+                    </h2>
+                    <span className="shrink-0 rounded-lg bg-[#1FD18B]/20 px-2 py-0.5 text-[10px] font-bold text-[#1FD18B]">
+                      Entre Amis
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-300">
+                    Créer ou rejoindre une salle avec code & QR
+                  </p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#1FD18B]" />
+              </Link>
+            </div>
 
-        {!searching && (
-          <button
-            type="button"
-            onClick={startQueue}
-            className="btn-tactile btn-gold flex h-14 w-full items-center justify-center gap-2 rounded-2xl font-display text-lg font-black"
-          >
-            Trouver une partie maintenant
-          </button>
+            <button
+              type="button"
+              onClick={startQueue}
+              className="btn-tactile btn-gold flex h-13 w-full shrink-0 items-center justify-center gap-2 rounded-2xl font-display text-base font-black"
+            >
+              Trouver une partie
+            </button>
+          </>
         )}
       </main>
 
@@ -214,7 +204,7 @@ function MatchmakingContent() {
 
 export default function MatchmakingPage() {
   return (
-    <Suspense fallback={<div className="min-h-[100dvh] bg-[#11192E]" />}>
+    <Suspense fallback={<div className="h-full bg-[#11192E]" />}>
       <MatchmakingContent />
     </Suspense>
   );
