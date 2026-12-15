@@ -10,13 +10,15 @@ import {
   CheckCircle2,
   Clock,
   Heart,
+  MapPin,
   Minus,
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { ActiveRoundState, AnswerEvaluation, MatchState, PlayerProfile } from '@/types/game';
+import type { ActiveRoundState, AnswerEvaluation, GeoPinSolution, MatchState, PlayerProfile } from '@/types/game';
 import { CATEGORY_MAP, QUESTION_TYPE_META } from '@/lib/game-engine/categories';
 import { formatCorrectAnswer } from '@/lib/game-engine/format-answer';
+import { haversineKm } from '@/lib/game-engine/scoring';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { sound } from '@/lib/sound';
 
@@ -106,6 +108,8 @@ export function RoundIntermissionScreen({
   const leaderboardRows = useMemo(() => {
     const ansByPlayer = new Map((round.playerAnswers ?? []).map((a) => [a.playerId, a]));
 
+    const geoSolution = round.type === 'geo_pin' ? (round.solution as GeoPinSolution | undefined) : undefined;
+
     const enriched = match.players.map((p) => {
       const ans = ansByPlayer.get(p.playerId);
       const isMe = p.playerId === profile.id;
@@ -116,6 +120,17 @@ export function RoundIntermissionScreen({
       const prevScore = Math.max(0, p.score - roundPoints);
       const isReady = p.isReady || (isMe && localReady);
 
+      let distanceKm: number | undefined;
+      if (round.type === 'geo_pin') {
+        if (isMe && typeof myEvaluation?.distanceKm === 'number') {
+          distanceKm = myEvaluation.distanceKm;
+        } else if (geoSolution && ans?.answer?.type === 'geo_pin') {
+          distanceKm = Math.round(
+            haversineKm(ans.answer.lat, ans.answer.lng, geoSolution.lat, geoSolution.lng)
+          );
+        }
+      }
+
       return {
         player: p,
         isMe,
@@ -125,6 +140,7 @@ export function RoundIntermissionScreen({
         responseTimeMs,
         prevScore,
         isReady,
+        distanceKm,
       };
     });
 
@@ -246,7 +262,7 @@ export function RoundIntermissionScreen({
 
           <div className="space-y-2.5">
             {leaderboardRows.map((row) => {
-              const { player: p, isMe, isCorrect, answered, responseTimeMs, roundPoints, currentRank, rankDelta, isReady } = row;
+              const { player: p, isMe, isCorrect, answered, responseTimeMs, roundPoints, currentRank, rankDelta, isReady, distanceKm } = row;
               const timeLabel = answered ? `${(responseTimeMs / 1000).toFixed(1)}s` : '—';
 
               // Encadré VERT si bonne réponse, ROUGE si mauvaise réponse / temps écoulé
@@ -317,11 +333,19 @@ export function RoundIntermissionScreen({
                         )}
                       </div>
 
-                      <div className="mt-0.5 flex items-center gap-2 text-[11px] font-semibold">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                         <span className="inline-flex items-center gap-1 text-slate-200/90">
                           <Clock className="h-3 w-3 opacity-75" />
                           {timeLabel}
                         </span>
+                        {round.type === 'geo_pin' && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 px-1.5 py-0.5 font-display text-[11px] font-bold text-[#FFC83D]">
+                            <MapPin className="h-3 w-3" />
+                            {typeof distanceKm === 'number'
+                              ? `${distanceKm.toLocaleString('fr-FR')} km`
+                              : '—'}
+                          </span>
+                        )}
                         {match.mode === 'battle_royale' && (
                           <span className="inline-flex items-center gap-0.5">
                             {[0, 1].map((i) => (

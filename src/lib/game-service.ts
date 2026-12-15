@@ -153,7 +153,12 @@ function buildActiveRound(
   revealed = false,
   answeredCount = 0
 ): ActiveRoundState {
-  const effectiveDuration = q.type === 'true_false' ? Math.min(durationSec, 10) : durationSec;
+  const effectiveDuration =
+    q.type === 'true_false'
+      ? Math.min(durationSec, 10)
+      : q.type === 'ordering'
+        ? durationSec * 2
+        : durationSec;
   const now = Date.now();
   return {
     id: `${matchId}_r${roundIndex}`,
