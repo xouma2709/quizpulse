@@ -4,9 +4,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
+  ChevronRight,
   Crown,
   Flame,
   KeyRound,
+  Sparkles,
+  Swords,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -25,14 +28,14 @@ export default function HomePage() {
   const league = getLeagueForElo(profile.eloRating);
 
   return (
-    <div className="relative flex h-[100dvh] flex-col overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-hidden">
       {/* Décor géométrique d'arène */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-[20%] top-32 h-52 w-[140%] -rotate-6 bg-[#16213D]" />
-        <div className="absolute left-1/2 top-20 h-72 w-72 -translate-x-1/2 rounded-full border-[24px] border-[#33A8FF]/[0.05]" />
+        <div className="absolute -left-[20%] top-28 h-48 w-[140%] -rotate-6 bg-[#16213D]" />
+        <div className="absolute left-1/2 top-16 h-64 w-64 -translate-x-1/2 rounded-full border-[22px] border-[#33A8FF]/[0.05]" />
       </div>
 
-      {/* HUD supérieur */}
+      {/* HUD supérieur fixe */}
       <header className="pt-safe relative z-10 flex shrink-0 items-center justify-between gap-2 px-4 pb-1">
         <Link
           href="/profile"
@@ -74,62 +77,116 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Zone principale sans scroll : tient toujours dans 100dvh */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-4 pb-7 pt-2">
+      {/* Zone principale sans scroll */}
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-4 pb-6 pt-1">
         {/* Scène Centrale : Logo + Daisy sur Podium */}
         <section className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
-          <h1 className="font-display text-4xl font-black tracking-tight text-white">
+          <h1 className="font-display text-3xl font-black tracking-tight text-white">
             Quiz<span className="text-[#FFC83D]">Pulse</span>
           </h1>
-
-          <div className="mt-3">
+          <div className="mt-1.5">
             <Mascot
               mood="idle"
-              size="hero"
+              size="md"
               withPodium
               speech={
                 dailyAttempt
-                  ? `Bravo ! ${dailyAttempt.correctCount}/10 au Défi du jour !`
+                  ? `Bravo ! ${dailyAttempt.correctCount}/10 au Défi !`
                   : 'Prêt pour une partie ?'
               }
             />
           </div>
         </section>
 
-        {/* 3 raccourcis rapides au-dessus de la barre du bas */}
-        <section className="shrink-0">
-          <div className="grid grid-cols-3 gap-2.5">
-            <Link
-              href="/daily"
-              onClick={() => sound.tap()}
-              className="btn-tactile btn-coral flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
-            >
-              <CalendarDays className="h-5 w-5" />
-              <span className="font-display text-xs font-extrabold leading-tight">
-                Défi du Jour
-              </span>
-            </Link>
+        {/* Accès rapides : Défi du Jour en évidence + les 4 autres modes */}
+        <section className="shrink-0 space-y-2.5">
+          {/* Défi du Jour mis en évidence */}
+          <Link
+            href="/daily"
+            onClick={() => sound.tap()}
+            className="btn-tactile btn-gold flex items-center justify-between rounded-2xl px-4 py-3"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/15">
+                <CalendarDays className="h-5 w-5" />
+              </div>
+              <div className="text-left">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-display text-base font-black leading-tight">
+                    Défi du Jour
+                  </span>
+                  {profile.dailyStreak > 0 && (
+                    <span className="inline-flex items-center gap-0.5 rounded-md bg-black/15 px-1.5 py-0.5 text-[10px] font-extrabold">
+                      <Flame className="h-3 w-3" /> {profile.dailyStreak}j
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] font-bold opacity-85">
+                  {dailyAttempt
+                    ? `Score : ${dailyAttempt.score.toLocaleString('fr-FR')} pts (${dailyAttempt.correctCount}/10)`
+                    : '10 questions mondiales identiques'}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0" />
+          </Link>
 
+          {/* Les 4 accès rapides complets (grille 2x2) */}
+          <div className="grid grid-cols-2 gap-2">
             <Link
-              href="/room/new"
+              href="/matchmaking?mode=duel_1v1"
               onClick={() => sound.tap()}
-              className="btn-tactile btn-mint flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
+              className="btn-tactile btn-coral flex items-center gap-2.5 rounded-2xl px-3 py-2.5"
             >
-              <KeyRound className="h-5 w-5" />
-              <span className="font-display text-xs font-extrabold leading-tight">
-                Partie Privée
-              </span>
+              <Swords className="h-5 w-5 shrink-0" />
+              <div className="min-w-0 text-left">
+                <p className="truncate font-display text-xs font-extrabold leading-tight">
+                  Duel 1v1
+                </p>
+                <p className="truncate text-[10px] font-bold opacity-85">Classé ELO</p>
+              </div>
             </Link>
 
             <Link
               href="/matchmaking?mode=battle_royale"
               onClick={() => sound.tap()}
-              className="btn-tactile btn-sky flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center"
+              className="btn-tactile btn-sky flex items-center gap-2.5 rounded-2xl px-3 py-2.5"
             >
-              <Crown className="h-5 w-5" />
-              <span className="font-display text-xs font-extrabold leading-tight">
-                Battle Royale
-              </span>
+              <Crown className="h-5 w-5 shrink-0" />
+              <div className="min-w-0 text-left">
+                <p className="truncate font-display text-xs font-extrabold leading-tight">
+                  Battle Royale
+                </p>
+                <p className="truncate text-[10px] font-bold opacity-85">2 vies • Survie</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/room/new"
+              onClick={() => sound.tap()}
+              className="btn-tactile btn-mint flex items-center gap-2.5 rounded-2xl px-3 py-2.5"
+            >
+              <KeyRound className="h-5 w-5 shrink-0" />
+              <div className="min-w-0 text-left">
+                <p className="truncate font-display text-xs font-extrabold leading-tight">
+                  Partie Privée
+                </p>
+                <p className="truncate text-[10px] font-bold opacity-80">Code & QR</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/solo"
+              onClick={() => sound.tap()}
+              className="btn-tactile surface-card flex items-center gap-2.5 rounded-2xl px-3 py-2.5"
+            >
+              <Sparkles className="h-5 w-5 shrink-0 text-[#FFC83D]" />
+              <div className="min-w-0 text-left">
+                <p className="truncate font-display text-xs font-extrabold leading-tight text-white">
+                  Solo Libre
+                </p>
+                <p className="truncate text-[10px] font-bold text-slate-400">12 thèmes</p>
+              </div>
             </Link>
           </div>
         </section>

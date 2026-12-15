@@ -88,15 +88,15 @@ function MatchmakingContent() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      <header className="pt-safe px-4 pb-3 pt-2">
-        <h1 className="font-display text-2xl font-bold text-white">Arène Compétitive</h1>
-        <p className="text-xs text-slate-400">
-          Grimpez dans les ligues grâce à votre classement ELO et remportez des couronnes.
+    <div className="flex h-full flex-col overflow-hidden">
+      <header className="pt-safe shrink-0 px-4 pb-3 pt-2">
+        <h1 className="font-display text-2xl font-extrabold text-white">Jouer</h1>
+        <p className="text-xs text-slate-300">
+          Choisissez un mode compétitif ou lancez une partie privée entre amis.
         </p>
       </header>
 
-      <main className="flex flex-1 flex-col justify-between gap-5 px-4 pb-6">
+      <main className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6">
         {/* Carte Ligue actuelle */}
         <div className="surface-card flex items-center justify-between rounded-3xl p-4">
           <div className="flex items-center gap-3">

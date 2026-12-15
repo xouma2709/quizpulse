@@ -64,8 +64,8 @@ export default function SoloPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      <header className="pt-safe flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+    <div className="flex h-full flex-col overflow-hidden">
+      <header className="pt-safe flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-2">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Solo & Entraînement</h1>
           <p className="text-xs text-slate-300">
@@ -75,7 +75,7 @@ export default function SoloPage() {
         <Mascot mood="happy" size="sm" />
       </header>
 
-      <main className="flex-1 space-y-4 px-4 pb-6">
+      <main className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6">
         <div className="surface-card space-y-3 rounded-3xl p-4">
           <div className="flex items-center justify-between gap-2">
             <div>

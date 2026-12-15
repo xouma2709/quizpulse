@@ -43,9 +43,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" className={`${plusJakarta.variable} ${outfit.variable}`}>
-      <body className="min-h-[100dvh] bg-[#090E1A] text-slate-50 antialiased selection:bg-[#FFC83D]/30">
+      <body className="h-[100dvh] overflow-hidden bg-[#090E1A] text-slate-50 antialiased selection:bg-[#FFC83D]/30">
         <AppBootstrap />
-        <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[480px] flex-col overflow-x-hidden bg-[#11192E] shadow-2xl md:border-x md:border-white/[0.08]">
+        <div className="relative mx-auto flex h-[100dvh] w-full max-w-[480px] flex-col overflow-hidden bg-[#11192E] shadow-2xl md:border-x md:border-white/[0.08]">
           {children}
         </div>
       </body>

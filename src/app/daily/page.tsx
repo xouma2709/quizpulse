@@ -69,8 +69,8 @@ export default function DailyPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      <header className="pt-safe px-4 pb-3 pt-2">
+    <div className="flex h-full flex-col overflow-hidden">
+      <header className="pt-safe shrink-0 px-4 pb-3 pt-2">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-2xl font-extrabold text-white">Défi & Classements</h1>
@@ -85,7 +85,7 @@ export default function DailyPage() {
         </div>
       </header>
 
-      <main className="flex-1 space-y-5 px-4 pb-6">
+      <main className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-6">
         {/* Carte Statut du jour */}
         <section className="surface-card rounded-3xl p-5">
           <div className="mb-3 flex justify-center">

@@ -99,8 +99,8 @@ function PrivateRoomContent() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      <header className="pt-safe flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+    <div className="flex h-full flex-col overflow-hidden">
+      <header className="pt-safe flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-2">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Soirée entre Amis</h1>
           <p className="text-xs text-slate-300">
@@ -110,7 +110,7 @@ function PrivateRoomContent() {
         <Mascot mood="party" size="sm" />
       </header>
 
-      <main className="flex-1 space-y-5 px-4 pb-6">
+      <main className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-6">
         {/* Switch Créer / Rejoindre */}
         <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-[#1B2744] p-1.5">
           <button

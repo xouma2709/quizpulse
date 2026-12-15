@@ -62,8 +62,8 @@ export default function FriendsPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      <header className="pt-safe flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+    <div className="flex h-full flex-col overflow-hidden">
+      <header className="pt-safe flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-2">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Mes Amis</h1>
           <p className="text-xs text-slate-300">
@@ -73,7 +73,7 @@ export default function FriendsPage() {
         <Mascot mood="party" size="sm" />
       </header>
 
-      <main className="flex-1 space-y-4 px-4 pb-6">
+      <main className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6">
         {/* Mon Code Ami */}
         <div className="surface-card flex items-center justify-between rounded-2xl px-4 py-3">
           <div>
