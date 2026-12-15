@@ -511,6 +511,7 @@ export const gameService = {
         };
       }
 
+      const rawSettings = (matchRow.settings || {}) as Record<string, unknown>;
       return {
         id: matchRow.id,
         mode: matchRow.mode,
@@ -522,6 +523,7 @@ export const gameService = {
         totalRounds: matchRow.total_rounds,
         players,
         activeRound,
+        rematchMatchId: typeof rawSettings.rematchMatchId === 'string' ? rawSettings.rematchMatchId : undefined,
         reactions: [],
       };
     }
@@ -712,6 +714,10 @@ export const gameService = {
       };
     });
 
+    match.state.players.forEach((p) => {
+      p.isReady = p.isBot;
+    });
+
     match.state.players.sort((a, b) => {
       if (match.state.mode === 'battle_royale' && a.isEliminated !== b.isEliminated) {
         return a.isEliminated ? 1 : -1;
@@ -721,6 +727,121 @@ export const gameService = {
 
     writeLocalMatch(match);
     return match.state;
+  },
+
+  async markRoundReady(matchId: string, roundId: string, playerId: string): Promise<MatchState | null> {
+    const sb = getSupabaseClient();
+    if (sb && !isLocalMatchId(matchId)) {
+      const { error } = await sb.rpc('mark_round_ready', { p_round_id: roundId });
+      if (error) {
+        // Fallback si la migration 005 n'est pas encore appliquée : mise à jour directe is_ready
+        await sb
+          .from('match_players')
+          .update({ is_ready: true })
+          .eq('match_id', matchId)
+          .eq('player_id', playerId);
+      }
+      await broadcastSupabaseSync(matchId, { reason: 'player_ready' });
+      return this.getMatchState(matchId);
+    }
+
+    const match = readLocalMatch(matchId);
+    if (!match || !match.state.activeRound || match.state.activeRound.id !== roundId) return null;
+    const player = match.state.players.find((p) => p.playerId === playerId);
+    if (player) {
+      player.isReady = true;
+    }
+    const humans = match.state.players.filter((p) => !p.isBot);
+    const allHumansReady = humans.length > 0 && humans.every((p) => p.isReady);
+    writeLocalMatch(match);
+
+    if (allHumansReady) {
+      return this.nextRound(matchId, match.state.activeRound.roundIndex);
+    }
+    return match.state;
+  },
+
+  async rematchMatch(matchId: string, profile: PlayerProfile): Promise<string> {
+    const sb = getSupabaseClient();
+    if (sb && !isLocalMatchId(matchId)) {
+      await ensureAndSyncProfile(profile);
+      const { data, error } = await sb.rpc('rematch_match', { p_match_id: matchId });
+      if (error || !data?.matchId) {
+        throw new Error(
+          error?.message ||
+            'Impossible de lancer la revanche. Exécutez la migration 005_rematch_and_intermission_ready.sql dans Supabase.'
+        );
+      }
+      await broadcastSupabaseSync(matchId, { reason: 'rematch', rematchMatchId: data.matchId });
+      return String(data.matchId);
+    }
+
+    const oldMatch = readLocalMatch(matchId);
+    if (!oldMatch) {
+      return this.createInstantMatch(profile, 'solo');
+    }
+
+    if (oldMatch.state.rematchMatchId) {
+      return oldMatch.state.rematchMatchId;
+    }
+
+    const mode = oldMatch.state.mode;
+    const newCode = mode === 'private' ? randomRoomCode() : undefined;
+    const newMatchId =
+      mode === 'private'
+        ? `room_${newCode}`
+        : `local_${mode}_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+    const lives = mode === 'battle_royale' ? 2 : 99;
+
+    const resetPlayers: MatchPlayer[] = oldMatch.state.players.map((p) => ({
+      ...p,
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      lives,
+      isEliminated: false,
+      isReady: true,
+      eloDelta: 0,
+      rank: undefined,
+      hasAnsweredCurrent: false,
+      lastPoints: undefined,
+      lastCorrect: undefined,
+    }));
+
+    const questions = selectQuestionsForMatch(
+      oldMatch.state.settings,
+      `${newMatchId}_${Date.now()}`,
+      getSeenQuestionHistory()
+    );
+    markQuestionsAsSeen(questions.map((q) => q.id));
+
+    const newState: MatchState = {
+      id: newMatchId,
+      mode,
+      code: newCode,
+      hostId: oldMatch.state.hostId,
+      status: 'playing',
+      settings: oldMatch.state.settings,
+      currentRound: 0,
+      totalRounds: questions.length,
+      players: resetPlayers,
+      activeRound: buildActiveRound(
+        newMatchId,
+        0,
+        questions.length,
+        questions[0],
+        oldMatch.state.settings.durationSec,
+        resetPlayers.length
+      ),
+      reactions: [],
+    };
+
+    writeLocalMatch({ state: newState, questions, answersByRound: {}, updatedAt: Date.now() });
+
+    oldMatch.state.rematchMatchId = newMatchId;
+    writeLocalMatch(oldMatch);
+
+    return newMatchId;
   },
 
   async nextRound(matchId: string, expectedRoundIndex?: number): Promise<MatchState | null> {
@@ -736,7 +857,14 @@ export const gameService = {
           return this.getMatchState(matchId);
         }
       }
-      await sb.rpc('advance_match', { p_match_id: matchId });
+      const { error } = await sb.rpc('advance_match', {
+        p_match_id: matchId,
+        ...(expectedRoundIndex !== undefined ? { p_expected_round: expectedRoundIndex } : {}),
+      });
+      if (error && expectedRoundIndex !== undefined) {
+        // Fallback rétro-compatible si la signature à 1 argument est encore en base
+        await sb.rpc('advance_match', { p_match_id: matchId });
+      }
       await broadcastSupabaseSync(matchId, { reason: 'next_round' });
       return this.getMatchState(matchId);
     }
@@ -774,6 +902,7 @@ export const gameService = {
     match.state.players = match.state.players.map((p) => ({
       ...p,
       hasAnsweredCurrent: false,
+      isReady: false,
       lastPoints: undefined,
       lastCorrect: undefined,
     }));

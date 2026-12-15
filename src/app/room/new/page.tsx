@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, KeyRound, Plus, Sliders, Users } from 'lucide-react';
+import { ArrowRight, Check, KeyRound, Plus, Sliders, Users } from 'lucide-react';
 import type { CategoryId, QuestionType } from '@/types/game';
 import { CATEGORIES, QUESTION_TYPE_META } from '@/lib/game-engine/categories';
 import { gameService } from '@/lib/game-service';
@@ -10,6 +10,7 @@ import { useProfileStore } from '@/lib/store/profile-store';
 import { BottomNav } from '@/components/BottomNav';
 import { sound } from '@/lib/sound';
 
+const ALL_CATEGORY_IDS = CATEGORIES.map((c) => c.id);
 const ALL_TYPES = Object.keys(QUESTION_TYPE_META) as QuestionType[];
 
 function PrivateRoomContent() {
@@ -24,8 +25,9 @@ function PrivateRoomContent() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>([]);
-  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
+  // Par défaut : TOUS les thèmes et TOUS les types sont sélectionnés — un clic retire le thème/type !
+  const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>(ALL_CATEGORY_IDS);
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(ALL_TYPES);
   const [totalRounds, setTotalRounds] = useState(10);
   const [durationSec, setDurationSec] = useState(15);
 
@@ -39,14 +41,24 @@ function PrivateRoomContent() {
 
   const toggleCat = (id: CategoryId) => {
     sound.tap();
-    setSelectedCategories((prev) =>
-      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
-    );
+    setSelectedCategories((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length <= 1) return prev; // garde au moins 1 thème actif
+        return prev.filter((c) => c !== id);
+      }
+      return [...prev, id];
+    });
   };
 
   const toggleType = (t: QuestionType) => {
     sound.tap();
-    setSelectedTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+    setSelectedTypes((prev) => {
+      if (prev.includes(t)) {
+        if (prev.length <= 1) return prev; // garde au moins 1 format actif
+        return prev.filter((x) => x !== t);
+      }
+      return [...prev, t];
+    });
   };
 
   const handleCreate = async () => {
@@ -55,8 +67,8 @@ function PrivateRoomContent() {
     sound.tap();
     try {
       const { matchId } = await gameService.createPrivateRoom(profile, {
-        categories: selectedCategories,
-        types: selectedTypes,
+        categories: selectedCategories.length === ALL_CATEGORY_IDS.length ? [] : selectedCategories,
+        types: selectedTypes.length === ALL_TYPES.length ? [] : selectedTypes,
         totalRounds,
         durationSec,
         includeProcedural: true,
@@ -209,13 +221,27 @@ function PrivateRoomContent() {
               </div>
             </div>
 
-            {/* Sélection Catégories */}
+            {/* Sélection Catégories (tout sélectionné par défaut, clic = retirer) */}
             <div className="surface-card space-y-2.5 rounded-3xl p-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold text-slate-200">Catégories</h2>
-                <span className="text-[11px] font-semibold text-slate-400">
-                  {selectedCategories.length === 0 ? 'Toutes mélangées' : `${selectedCategories.length} sélectionnée(s)`}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-sm font-bold text-slate-200">
+                    Catégories ({selectedCategories.length}/{ALL_CATEGORY_IDS.length})
+                  </h2>
+                  <p className="text-[11px] text-slate-400">Touchez un thème pour le retirer</p>
+                </div>
+                {selectedCategories.length < ALL_CATEGORY_IDS.length && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.tap();
+                      setSelectedCategories(ALL_CATEGORY_IDS);
+                    }}
+                    className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#FF5A36] hover:bg-white/15"
+                  >
+                    Tout remettre
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 {CATEGORIES.map((cat) => {
@@ -225,27 +251,42 @@ function PrivateRoomContent() {
                       key={cat.id}
                       type="button"
                       onClick={() => toggleCat(cat.id)}
-                      className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                      className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
                         active
                           ? 'border-[#FF5A36] bg-[#FF5A36]/20 text-white'
-                          : 'border-white/10 bg-[#121822] text-slate-300'
+                          : 'border-white/5 bg-[#11161F] text-slate-500 line-through opacity-55'
                       }`}
                     >
                       <span>{cat.emoji}</span>
                       <span>{cat.shortName}</span>
+                      {active && <Check className="h-3 w-3 text-[#FF5A36]" />}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Sélection Mécaniques */}
+            {/* Sélection Mécaniques (tout sélectionné par défaut, clic = retirer) */}
             <div className="surface-card space-y-2.5 rounded-3xl p-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold text-slate-200">Mécaniques de questions</h2>
-                <span className="text-[11px] font-semibold text-slate-400">
-                  {selectedTypes.length === 0 ? 'Les 7 formats' : `${selectedTypes.length} format(s)`}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-sm font-bold text-slate-200">
+                    Types de questions ({selectedTypes.length}/{ALL_TYPES.length})
+                  </h2>
+                  <p className="text-[11px] text-slate-400">Touchez un format pour le retirer</p>
+                </div>
+                {selectedTypes.length < ALL_TYPES.length && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.tap();
+                      setSelectedTypes(ALL_TYPES);
+                    }}
+                    className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-white/15"
+                  >
+                    Tout remettre
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 {ALL_TYPES.map((t) => {
@@ -256,14 +297,15 @@ function PrivateRoomContent() {
                       key={t}
                       type="button"
                       onClick={() => toggleType(t)}
-                      className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                      className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
                         active
                           ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
-                          : 'border-white/10 bg-[#121822] text-slate-300'
+                          : 'border-white/5 bg-[#11161F] text-slate-500 line-through opacity-55'
                       }`}
                     >
                       <span>{meta.emoji}</span>
                       <span>{meta.shortLabel}</span>
+                      {active && <Check className="h-3 w-3 text-emerald-300" />}
                     </button>
                   );
                 })}

@@ -224,16 +224,32 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
   };
 
   const currentRoundIdx = activeRound?.roundIndex;
+  const currentRoundId = activeRound?.id;
+
   const handleNextRound = useCallback(async () => {
     if (currentRoundIdx === undefined) return;
-    sound.tap();
     revealingRoundRef.current = null;
     lastTickSecRef.current = null;
     const next = await gameService.nextRound(matchId, currentRoundIdx);
     if (next) setMatch({ ...next });
   }, [matchId, currentRoundIdx]);
 
+  const handleMarkReady = useCallback(async () => {
+    if (!currentRoundId) return;
+    const next = await gameService.markRoundReady(matchId, currentRoundId, profile.id);
+    if (next) setMatch({ ...next });
+  }, [matchId, currentRoundId, profile.id]);
+
+  // Suivi automatique de toute la salle lorsqu'un joueur clique sur « Rejouer »
+  useEffect(() => {
+    if (match?.status === 'finished' && match.rematchMatchId && match.rematchMatchId !== matchId) {
+      router.push(`/play/${match.rematchMatchId}`);
+    }
+  }, [match?.status, match?.rematchMatchId, matchId, router]);
+
   const [lobbyError, setLobbyError] = useState<string | null>(null);
+  const [rematchBusy, setRematchBusy] = useState(false);
+  const [rematchError, setRematchError] = useState<string | null>(null);
 
   const handleStartRoom = async () => {
     if (!match) return;
@@ -290,18 +306,21 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
   };
 
   const handleReplay = async () => {
-    if (!match) return;
+    if (!match || rematchBusy) return;
     sound.tap();
-    if (match.mode === 'private') {
-      router.push('/room/new');
-      return;
-    }
     if (match.mode === 'daily') {
       router.push('/daily');
       return;
     }
-    const newId = await gameService.createInstantMatch(profile, match.mode, match.settings);
-    router.push(`/play/${newId}`);
+    setRematchBusy(true);
+    setRematchError(null);
+    try {
+      const newId = await gameService.rematchMatch(match.id, profile);
+      router.push(`/play/${newId}`);
+    } catch (err) {
+      setRematchError(err instanceof Error ? err.message : 'Impossible de relancer la partie.');
+      setRematchBusy(false);
+    }
   };
 
   if (loading) {
@@ -564,6 +583,12 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
             })}
           </div>
 
+          {rematchError && (
+            <p className="rounded-xl border border-red-500/30 bg-red-500/15 px-3.5 py-2.5 text-xs font-medium text-red-200">
+              {rematchError}
+            </p>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <Link
               href="/"
@@ -573,11 +598,16 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
             </Link>
             <button
               type="button"
+              disabled={rematchBusy}
               onClick={handleReplay}
-              className="btn-tactile flex h-13 items-center justify-center gap-2 rounded-2xl border-b-4 border-[#C73717] bg-[#FF5A36] font-display text-base font-bold text-white"
+              className="btn-tactile flex h-13 items-center justify-center gap-2 rounded-2xl border-b-4 border-[#C73717] bg-[#FF5A36] font-display text-base font-bold text-white disabled:opacity-50"
             >
-              <RotateCcw className="h-4 w-4" />
-              {match.mode === 'daily' ? 'Leaderboard' : 'Rejouer'}
+              <RotateCcw className={`h-4 w-4 ${rematchBusy ? 'animate-spin' : ''}`} />
+              {match.mode === 'daily'
+                ? 'Leaderboard'
+                : rematchBusy
+                ? 'Relance...'
+                : 'Rejouer'}
             </button>
           </div>
         </div>
@@ -586,7 +616,7 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
   }
 
   // =========================================================================
-  // ÉCRAN 3 : ENTRE-DEUX QUESTIONS PLEIN ÉCRAN (15s) OU MANCHE EN COURS
+  // ÉCRAN 3 : ENTRE-DEUX QUESTIONS PLEIN ÉCRAN (10s max + Prêt !) OU MANCHE
   // =========================================================================
   if (!activeRound) return null;
 
@@ -598,7 +628,8 @@ function PlayMatchInner({ params }: { params: Promise<{ matchId: string }> }) {
         profile={profile}
         myEvaluation={myEvaluation}
         isHost={isHost}
-        onNextRound={handleNextRound}
+        onMarkReady={handleMarkReady}
+        onTimeoutNext={handleNextRound}
         onReaction={(em) => gameService.sendReaction(match.id, profile, em)}
       />
     );

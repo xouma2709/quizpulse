@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Play, Sparkles } from 'lucide-react';
+import { Check, Play, Sparkles } from 'lucide-react';
 import type { CategoryId, QuestionType } from '@/types/game';
 import { CATEGORIES, QUESTION_TYPE_META } from '@/lib/game-engine/categories';
 import { gameService } from '@/lib/game-service';
@@ -10,27 +10,39 @@ import { useProfileStore } from '@/lib/store/profile-store';
 import { BottomNav } from '@/components/BottomNav';
 import { sound } from '@/lib/sound';
 
+const ALL_CATEGORY_IDS = CATEGORIES.map((c) => c.id);
 const ALL_TYPES = Object.keys(QUESTION_TYPE_META) as QuestionType[];
 
 export default function SoloPage() {
   const router = useRouter();
   const profile = useProfileStore((s) => s.profile);
 
-  const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>([]);
-  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
+  // Par défaut : tout est sélectionné, un clic retire le thème ou le type
+  const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>(ALL_CATEGORY_IDS);
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(ALL_TYPES);
   const [totalRounds, setTotalRounds] = useState(10);
   const [busy, setBusy] = useState(false);
 
   const toggleCat = (id: CategoryId) => {
     sound.tap();
-    setSelectedCategories((prev) =>
-      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
-    );
+    setSelectedCategories((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((c) => c !== id);
+      }
+      return [...prev, id];
+    });
   };
 
   const toggleType = (t: QuestionType) => {
     sound.tap();
-    setSelectedTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+    setSelectedTypes((prev) => {
+      if (prev.includes(t)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((x) => x !== t);
+      }
+      return [...prev, t];
+    });
   };
 
   const launch = async () => {
@@ -38,8 +50,8 @@ export default function SoloPage() {
     sound.tap();
     try {
       const matchId = await gameService.createInstantMatch(profile, 'solo', {
-        categories: selectedCategories,
-        types: selectedTypes,
+        categories: selectedCategories.length === ALL_CATEGORY_IDS.length ? [] : selectedCategories,
+        types: selectedTypes.length === ALL_TYPES.length ? [] : selectedTypes,
         totalRounds,
         durationSec: 16,
         includeProcedural: true,
@@ -55,21 +67,29 @@ export default function SoloPage() {
       <header className="pt-safe px-4 pb-3 pt-2">
         <h1 className="font-display text-2xl font-bold text-white">Solo & Entraînement</h1>
         <p className="text-xs text-slate-400">
-          Composez votre quiz sur mesure parmi les 12 univers et 7 mécaniques de jeu.
+          Tout est actif par défaut : touchez les thèmes ou formats que vous voulez retirer.
         </p>
       </header>
 
       <main className="flex-1 space-y-4 px-4 pb-6">
         <div className="surface-card space-y-3 rounded-3xl p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-bold text-slate-200">Catégories</h2>
-            {selectedCategories.length > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-bold text-slate-200">
+                Catégories ({selectedCategories.length}/{ALL_CATEGORY_IDS.length})
+              </h2>
+              <p className="text-[11px] text-slate-400">Touchez un thème pour le retirer</p>
+            </div>
+            {selectedCategories.length < ALL_CATEGORY_IDS.length && (
               <button
                 type="button"
-                onClick={() => setSelectedCategories([])}
-                className="text-xs font-semibold text-[#FF5A36]"
+                onClick={() => {
+                  sound.tap();
+                  setSelectedCategories(ALL_CATEGORY_IDS);
+                }}
+                className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#FF5A36]"
               >
-                Tout inclure
+                Tout remettre
               </button>
             )}
           </div>
@@ -81,14 +101,17 @@ export default function SoloPage() {
                   key={cat.id}
                   type="button"
                   onClick={() => toggleCat(cat.id)}
-                  className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left text-xs font-bold transition-colors ${
+                  className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-left text-xs font-bold transition-all ${
                     active
                       ? 'border-[#FF5A36] bg-[#FF5A36]/20 text-white'
-                      : 'border-white/10 bg-[#121822] text-slate-300'
+                      : 'border-white/5 bg-[#11161F] text-slate-500 line-through opacity-55'
                   }`}
                 >
-                  <span className="text-base">{cat.emoji}</span>
-                  <span className="truncate">{cat.name}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="text-base">{cat.emoji}</span>
+                    <span className="truncate">{cat.name}</span>
+                  </span>
+                  {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#FF5A36]" />}
                 </button>
               );
             })}
@@ -96,11 +119,25 @@ export default function SoloPage() {
         </div>
 
         <div className="surface-card space-y-2.5 rounded-3xl p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-bold text-slate-200">Types de questions</h2>
-            <span className="text-[11px] text-slate-400">
-              {selectedTypes.length === 0 ? 'Tous (mix varié)' : `${selectedTypes.length} actif(s)`}
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-bold text-slate-200">
+                Types de questions ({selectedTypes.length}/{ALL_TYPES.length})
+              </h2>
+              <p className="text-[11px] text-slate-400">Touchez un format pour le retirer</p>
+            </div>
+            {selectedTypes.length < ALL_TYPES.length && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.tap();
+                  setSelectedTypes(ALL_TYPES);
+                }}
+                className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300"
+              >
+                Tout remettre
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {ALL_TYPES.map((t) => {
@@ -111,14 +148,15 @@ export default function SoloPage() {
                   key={t}
                   type="button"
                   onClick={() => toggleType(t)}
-                  className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
                     active
                       ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
-                      : 'border-white/10 bg-[#121822] text-slate-300'
+                      : 'border-white/5 bg-[#11161F] text-slate-500 line-through opacity-55'
                   }`}
                 >
                   <span>{meta.emoji}</span>
                   <span>{meta.label}</span>
+                  {active && <Check className="h-3 w-3 text-emerald-300" />}
                 </button>
               );
             })}

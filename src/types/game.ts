@@ -295,6 +295,7 @@ export interface MatchState {
   totalRounds: number;
   players: MatchPlayer[];
   activeRound?: ActiveRoundState;
+  rematchMatchId?: string;
   reactions: Array<{ id: string; playerId: string; username: string; emoji: string; ts: number }>;
 }
 
