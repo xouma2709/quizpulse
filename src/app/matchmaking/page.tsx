@@ -19,9 +19,9 @@ const MODES: Array<{
   subtitle: string;
   badge: string;
   icon: typeof Swords;
-  accent: string;
-  selectedClasses: string;
-  idleClasses: string;
+  btnClass: string;
+  iconColor?: string;
+  badgeClass: string;
 }> = [
   {
     id: 'duel_1v1',
@@ -29,9 +29,8 @@ const MODES: Array<{
     subtitle: 'Face-à-face rapide • 7 manches',
     badge: '2 joueurs',
     icon: Swords,
-    accent: '#FF5263',
-    selectedClasses: 'border-[#FF5263] border-b-[#C72C3D] bg-[#2C1A28]',
-    idleClasses: 'border-[#FF5263]/30 border-b-[#0B1120] bg-[#1A223B]',
+    btnClass: 'btn-coral',
+    badgeClass: 'bg-black/20 text-white',
   },
   {
     id: 'battle_royale',
@@ -39,9 +38,8 @@ const MODES: Array<{
     subtitle: '2 vies • Dernier survivant',
     badge: '10 joueurs',
     icon: Crown,
-    accent: '#33A8FF',
-    selectedClasses: 'border-[#33A8FF] border-b-[#0D74C4] bg-[#162947]',
-    idleClasses: 'border-[#33A8FF]/30 border-b-[#0B1120] bg-[#1A223B]',
+    btnClass: 'btn-sky',
+    badgeClass: 'bg-black/20 text-white',
   },
   {
     id: 'arena',
@@ -49,9 +47,9 @@ const MODES: Array<{
     subtitle: 'Course aux points • 8 manches',
     badge: '6 joueurs',
     icon: Users,
-    accent: '#FFC83D',
-    selectedClasses: 'border-[#FFC83D] border-b-[#C98A00] bg-[#292622]',
-    idleClasses: 'border-[#FFC83D]/25 border-b-[#0B1120] bg-[#1A223B]',
+    btnClass: 'surface-card text-white',
+    iconColor: 'text-[#FFC83D]',
+    badgeClass: 'bg-white/10 text-slate-200',
   },
 ];
 
@@ -128,8 +126,8 @@ function MatchmakingContent() {
           </div>
         ) : (
           <>
-            <div className="flex flex-1 flex-col justify-center gap-2">
-              {/* Défi du Jour (Or, identique à l'accueil) */}
+            <div className="flex flex-1 flex-col justify-center gap-2.5">
+              {/* Défi du Jour (identique à l'accueil) */}
               <Link
                 href="/daily"
                 onClick={() => sound.tap()}
@@ -156,7 +154,7 @@ function MatchmakingContent() {
                 <ChevronRight className="h-4 w-4 shrink-0" />
               </Link>
 
-              {/* Modes compétitifs (couleurs harmonisées avec l'accueil) */}
+              {/* Modes compétitifs (exactement les mêmes boutons que l'accueil) */}
               {MODES.map((m) => {
                 const Icon = m.icon;
                 const isSelected = selected === m.id;
@@ -168,26 +166,23 @@ function MatchmakingContent() {
                       sound.tap();
                       setSelected(m.id);
                     }}
-                    className={`btn-tactile flex w-full items-center gap-3 rounded-2xl border border-b-4 px-3.5 py-2.5 text-left transition-colors ${
-                      isSelected ? m.selectedClasses : m.idleClasses
+                    className={`btn-tactile ${m.btnClass} flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-all ${
+                      isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#11192E]' : 'opacity-90'
                     }`}
                   >
-                    <div
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: `${m.accent}22`, color: m.accent }}
-                    >
-                      <Icon className="h-5 w-5" />
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/15">
+                      <Icon className={`h-5 w-5 ${m.iconColor ?? ''}`} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h2 className="truncate font-display text-sm font-extrabold text-white">
+                        <h2 className="truncate font-display text-sm font-extrabold">
                           {m.title}
                         </h2>
-                        <span className="shrink-0 rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                        <span className={`shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-bold ${m.badgeClass}`}>
                           {m.badge}
                         </span>
                       </div>
-                      <p className="truncate text-[11px] font-semibold text-slate-300">
+                      <p className="truncate text-[11px] font-bold opacity-85">
                         {m.subtitle}
                       </p>
                     </div>
@@ -195,29 +190,29 @@ function MatchmakingContent() {
                 );
               })}
 
-              {/* Partie Privée (Menthe, identique à l'accueil) */}
+              {/* Partie Privée (identique à l'accueil) */}
               <Link
                 href="/room/new"
                 onClick={() => sound.tap()}
-                className="btn-tactile flex w-full items-center gap-3 rounded-2xl border border-[#1FD18B]/40 border-b-4 border-b-[#0E9660] bg-[#142B30] px-3.5 py-2.5 text-left transition-colors hover:bg-[#19363C]"
+                className="btn-tactile btn-mint flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1FD18B]/20 text-[#1FD18B]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/15">
                   <KeyRound className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="truncate font-display text-sm font-extrabold text-white">
+                    <h2 className="truncate font-display text-sm font-extrabold">
                       Partie Privée
                     </h2>
-                    <span className="shrink-0 rounded-lg bg-[#1FD18B]/20 px-2 py-0.5 text-[10px] font-bold text-[#1FD18B]">
+                    <span className="shrink-0 rounded-lg bg-black/15 px-2 py-0.5 text-[10px] font-extrabold">
                       Entre Amis
                     </span>
                   </div>
-                  <p className="truncate text-[11px] font-semibold text-slate-300">
+                  <p className="truncate text-[11px] font-bold opacity-80">
                     Créer ou rejoindre une salle avec code & QR
                   </p>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#1FD18B]" />
+                <ChevronRight className="h-4 w-4 shrink-0" />
               </Link>
             </div>
 
