@@ -428,17 +428,10 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       return Array.from(byUser.values()).sort((a, b) => b.score - a.score);
     }
 
-    // Mode Démo Local uniquement (quand Supabase n'est pas configuré)
-    const seedEntries: DailyLeaderboardEntry[] = [
-      { userId: 'd1', username: 'MayaGéo', avatarEmoji: '🌍', avatarColor: '#10B981', score: 8940, correctCount: 9, resultsGrid: '🟩🟩🟩🟩🟥🟩🟩🟩🟩🟩', completedAt: today },
-      { userId: 'd2', username: 'SoraMath', avatarEmoji: '🧠', avatarColor: '#F59E0B', score: 8420, correctCount: 9, resultsGrid: '🟩🟩🟨🟩🟩🟩🟩🟥🟩🟩', completedAt: today },
-      { userId: 'd3', username: 'LunaQuiz', avatarEmoji: '🦉', avatarColor: '#0EA5E9', score: 7810, correctCount: 8, resultsGrid: '🟩🟥🟩🟩🟩🟩🟨🟩🟩🟥', completedAt: today },
-      { userId: 'd4', username: 'TarekBR', avatarEmoji: '🦁', avatarColor: '#D97706', score: 7190, correctCount: 7, resultsGrid: '🟩🟩🟥🟩🟨🟩🟥🟩🟩🟥', completedAt: today },
-      { userId: 'd5', username: 'AlexCiné', avatarEmoji: '🎬', avatarColor: '#EF4444', score: 6530, correctCount: 7, resultsGrid: '🟥🟩🟩🟩🟥🟩🟩🟥🟩🟨', completedAt: today },
-    ];
-
+    // Mode local : uniquement le score réel du joueur s'il a joué aujourd'hui
+    const entries: DailyLeaderboardEntry[] = [];
     if (mine && mine.date === today) {
-      seedEntries.push({
+      entries.push({
         userId: cur.id,
         username: cur.username,
         avatarEmoji: cur.avatarEmoji,
@@ -450,7 +443,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       });
     }
 
-    return seedEntries.sort((a, b) => b.score - a.score);
+    return entries;
   },
 
   getGlobalLeaderboard: async () => {
@@ -469,7 +462,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
           userId: String(row.id),
           username: String(row.username || 'Joueur'),
           avatarEmoji: String(row.avatar_emoji || '⚡'),
-          avatarColor: String(row.avatar_color || '#FF5A36'),
+          avatarColor: String(row.avatar_color || '#FF5263'),
           eloRating: Number(row.elo_rating ?? 1000),
           crowns: Number(row.crowns ?? 0),
           xp: Number(row.xp ?? 0),
@@ -480,11 +473,8 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       }
     }
 
-    // Mode Démo Local uniquement
-    const demo: GlobalLeaderboardEntry[] = [
-      { userId: 'g1', username: 'SoraMath', avatarEmoji: '🧠', avatarColor: '#F59E0B', eloRating: 1420, crowns: 7, xp: 4820, gamesPlayed: 42, gamesWon: 29, dailyStreak: 12 },
-      { userId: 'g2', username: 'MayaGéo', avatarEmoji: '🌍', avatarColor: '#10B981', eloRating: 1310, crowns: 5, xp: 3910, gamesPlayed: 35, gamesWon: 22, dailyStreak: 9 },
-      { userId: 'g3', username: 'LunaQuiz', avatarEmoji: '🦉', avatarColor: '#0EA5E9', eloRating: 1185, crowns: 3, xp: 2650, gamesPlayed: 27, gamesWon: 15, dailyStreak: 5 },
+    // Mode local : uniquement le profil réel du joueur
+    return [
       {
         userId: cur.id,
         username: cur.username,
@@ -498,7 +488,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
         dailyStreak: cur.dailyStreak,
       },
     ];
-    return demo.sort((a, b) => b.eloRating - a.eloRating || b.xp - a.xp);
   },
 
   sendMagicLink: async (email) => {

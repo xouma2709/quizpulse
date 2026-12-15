@@ -47,51 +47,8 @@ function generateFriendCode(): string {
 const DEMO_EMOJIS = ['🦊', '🐙', '🐸', '🐼', '🦁', '🐨', '🐯', '🦄'];
 const DEMO_COLORS = ['#FF5263', '#33A8FF', '#1FD18B', '#FFC83D', '#F97316', '#EC4899'];
 
-const INITIAL_FRIENDS: FriendEntry[] = [
-  {
-    id: 'friend-chloe',
-    username: 'Chloé_Pop',
-    friendCode: 'QP-7K2M',
-    avatarEmoji: '🐙',
-    avatarColor: '#FF5263',
-    eloRating: 1480,
-    status: 'online',
-    addedAt: Date.now() - 86400000 * 5,
-  },
-  {
-    id: 'friend-lucas',
-    username: 'Lucas_GG',
-    friendCode: 'QP-9R4P',
-    avatarEmoji: '🐸',
-    avatarColor: '#1FD18B',
-    eloRating: 1290,
-    status: 'in_game',
-    addedAt: Date.now() - 86400000 * 12,
-  },
-  {
-    id: 'friend-sara',
-    username: 'Sara_Quiz',
-    friendCode: 'QP-3X8N',
-    avatarEmoji: '🐼',
-    avatarColor: '#33A8FF',
-    eloRating: 1560,
-    status: 'offline',
-    addedAt: Date.now() - 86400000 * 20,
-  },
-];
-
-const INITIAL_REQUESTS: FriendRequest[] = [
-  {
-    id: 'req-maxime',
-    username: 'Maxime_92',
-    friendCode: 'QP-5T2W',
-    avatarEmoji: '🦁',
-    avatarColor: '#FFC83D',
-    eloRating: 1340,
-    direction: 'incoming',
-    createdAt: Date.now() - 3600000 * 3,
-  },
-];
+const INITIAL_FRIENDS: FriendEntry[] = [];
+const INITIAL_REQUESTS: FriendRequest[] = [];
 
 export const useFriendsStore = create<FriendsState>()(
   persist(
@@ -183,7 +140,7 @@ export const useFriendsStore = create<FriendsState>()(
       },
     }),
     {
-      name: 'quizpulse-friends-v1',
+      name: 'quizpulse-friends-v2',
     }
   )
 );
