@@ -84,10 +84,10 @@ export default function HomePage() {
           <h1 className="font-display text-3xl font-black tracking-tight text-white">
             Quiz<span className="text-[#FFC83D]">Pulse</span>
           </h1>
-          <div className="mt-1.5">
+          <div className="mt-1">
             <Mascot
               mood="idle"
-              size="md"
+              size="hero"
               withPodium
               speech={
                 dailyAttempt

@@ -18,8 +18,11 @@ interface MascotProps {
 const SIZE_MAP: Record<MascotSize, { box: string; podium: string }> = {
   sm: { box: 'h-16 w-16', podium: 'h-3 w-16 -mt-2' },
   md: { box: 'h-24 w-24', podium: 'h-4 w-24 -mt-3' },
-  lg: { box: 'h-32 w-32', podium: 'h-5 w-32 -mt-3.5' },
-  hero: { box: 'h-44 w-44', podium: 'h-7 w-44 -mt-4' },
+  lg: { box: 'h-36 w-36', podium: 'h-5 w-36 -mt-3.5' },
+  hero: {
+    box: 'h-[36dvh] w-[36dvh] min-h-[200px] min-w-[200px] max-h-[340px] max-w-[340px]',
+    podium: 'h-8 w-52 -mt-5',
+  },
 };
 
 /**
